@@ -73,6 +73,8 @@ set(ENABLE_HIDAPI "AUTO" CACHE STRING "Enable support for HIDAPI input driver")
 set_property(CACHE ENABLE_HIDAPI PROPERTY STRINGS "AUTO" "ON" "OFF")
 option(ENABLE_CGAL "Enable CGAL." ON)
 option(ENABLE_MANIFOLD "Enable Manifold." ON)
+set(ENABLE_OCCT "AUTO" CACHE STRING "Enable OpenCASCADE STEP import/export (AUTO/ON/OFF)")
+set_property(CACHE ENABLE_OCCT PROPERTY STRINGS "AUTO" "ON" "OFF")
 option(CMAKE_REQUIRE_FIND_PACKAGE_Lib3MF "Require Lib3MF." ON)
 option(ALLOW_BUNDLED_HIDAPI "Allow usage of bundled HIDAPI library (Windows only)." OFF)
 option(ENABLE_PYTHON "Enable experimental Python Interpreter" OFF)
@@ -778,6 +780,44 @@ else()
   message(STATUS "lib3mf: disabled (not found)")
 endif()
 
+set(OCCT_REQUIRED_COMPONENTS
+  FoundationClasses
+  ModelingData
+  ModelingAlgorithms
+  Visualization
+  ApplicationFramework
+  DataExchange
+)
+if(ENABLE_OCCT STREQUAL "AUTO")
+  find_package(OpenCASCADE QUIET COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
+  if(OpenCASCADE_FOUND)
+    message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
+    if(OpenCASCADE_INCLUDE_DIR)
+      target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+    endif()
+    target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
+    target_link_libraries(OpenSCADLibInternal PUBLIC
+      TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
+      TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
+      TKG3d TKG2d TKMath TKernel)
+  else()
+    message(STATUS "OpenCASCADE (STEP): disabled (not found)")
+  endif()
+elseif(ENABLE_OCCT)
+  find_package(OpenCASCADE REQUIRED COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
+  message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
+  if(OpenCASCADE_INCLUDE_DIR)
+    target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+  endif()
+  target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
+  target_link_libraries(OpenSCADLibInternal PUBLIC
+    TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
+    TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
+    TKG3d TKG2d TKMath TKernel)
+else()
+  message(STATUS "OpenCASCADE (STEP): disabled per user request")
+endif()
+
 # Automatically add the current source and build directories to the include path.
 set(CMAKE_INCLUDE_CURRENT_DIR ON) # (does not propagate down to subdirectories)
 
@@ -1071,11 +1111,14 @@ set(CORE_SOURCES
   src/core/LinearExtrudeNode.cc
   src/core/LocalScope.cc
   src/core/node_clone.cc
+  src/core/McpServer.cc
   src/core/ModuleInstantiation.cc
   src/core/NodeDumper.cc
   src/core/NodeVisitor.cc
   src/core/OffsetNode.cc
+  src/core/PartNode.cc
   src/core/Parameters.cc
+  src/core/ParamsJson.cc
   src/core/ProjectionNode.cc
   src/core/RenderNode.cc
   src/core/RenderVariables.cc
@@ -1119,8 +1162,11 @@ set(CORE_SOURCES
   src/ext/lodepng/lodepng.cpp
   src/geometry/ClipperUtils.cc
   src/geometry/Geometry.cc
+  src/geometry/GeometryInspector.cc
   src/geometry/GeometryCache.cc
+  src/geometry/CncPlateExporter.cc
   src/geometry/GeometryEvaluator.cc
+  src/geometry/PartAnalyzer.cc
   src/geometry/GeometryUtils.cc
   src/geometry/PolySet.cc
   src/geometry/PolySetBuilder.cc
@@ -1148,12 +1194,15 @@ set(CORE_SOURCES
   src/io/export_stl.cc
   src/io/export_svg.cc
   src/io/export_pov.cc
+  src/io/export_step.cc
   src/io/export_param.cc
   src/io/export_wrl.cc
   src/io/fileutils.cc
   src/io/import_json.cc
   src/io/import_obj.cc
   src/io/import_off.cc
+  src/io/import_step.cc
+  src/io/occt_step_bridge.cc
   src/io/import_stl.cc
   src/io/import_svg.cc
   src/platform/PlatformUtils.cc
@@ -1298,6 +1347,7 @@ if(NULLGL)
     src/glview/NULLGL.cc # contains several 'nullified' versions of above .cc files
     src/glview/OffscreenView.cc
     src/glview/OffscreenContextNULL.cc
+    src/glview/StudioRenderer.cc
     src/io/export_png.cc
     src/io/imageutils.cc)
 else()
@@ -1311,6 +1361,7 @@ else()
     src/glview/VertexState.cc
     src/glview/VBORenderer.cc
     src/glview/LeafVBOCache.cc
+    src/glview/StudioRenderer.cc
     src/glview/GLView.cc
     src/glview/hershey.cc
     src/glview/OffscreenView.cc
@@ -1407,6 +1458,7 @@ set(GUI_SOURCES
   src/gui/ai/ChatWidget.cc
   src/gui/ai/ChatInputEdit.cc
   src/gui/ai/ViewportGrabber.cc
+  src/gui/ai/GuiMcpServer.cc
   ${INPUT_DRIVER_SOURCES}
   )
 
@@ -1482,6 +1534,7 @@ set(GUI_HEADERS
     src/gui/ai/DiffDialog.h
     src/gui/ai/CollapsibleBubble.h
     src/gui/ai/ChatInputEdit.h
+    src/gui/ai/GuiMcpServer.h
 )
 
 # To be added in Source for QtCreator to show them in project tree
@@ -1565,6 +1618,9 @@ set_source_files_properties(
   src/geometry/roof_vd.cc
   src/geometry/manifold/manifold-applyops-minkowski.cc
   src/io/DxfData.cc
+  src/io/export_step.cc
+  src/io/import_step.cc
+  src/io/occt_step_bridge.cc
   src/utils/calc.cc
   src/utils/degree_trig.cc
   PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
@@ -1610,6 +1666,11 @@ if (SNAPSHOT)
   set(SNAPSHOT_SUFFIX "-nightly")
   set(SNAPSHOT_NAME_SUFFIX " (Nightly)")
   target_compile_definitions(OpenSCADLibInternal PUBLIC OPENSCAD_SNAPSHOT)
+endif()
+option(ENABLE_DEV_RESOURCES_PATH "Embed source-tree fallback resources path for uninstalled local builds" ON)
+if (ENABLE_DEV_RESOURCES_PATH)
+  set_source_files_properties(src/platform/PlatformUtils.cc PROPERTIES
+    COMPILE_DEFINITIONS "OPENSCAD_DEV_RESOURCES_PATH=\"${CMAKE_SOURCE_DIR}\"")
 endif()
 set(WINDOWS_RESOURCE_PATH ${CMAKE_BINARY_DIR}/openscad_win32${SNAPSHOT_SUFFIX}.rc)
 set(MACOSX_BUNDLE_ICON_FILE icon${SNAPSHOT_SUFFIX}.icns)

@@ -15,6 +15,7 @@
 #include "core/SourceFile.h"
 #include "core/Tree.h"
 #include "geometry/Geometry.h"
+#include "geometry/Polygon2d.h"
 #include "geometry/linalg.h"
 #include "glview/Camera.h"
 #include "glview/ColorMap.h"
@@ -43,7 +44,8 @@ enum class FileFormat {
   PNG,
   PDF,
   POV,
-  PARAM
+  PARAM,
+  STEP
 };
 
 struct FileFormatInfo {
@@ -316,10 +318,22 @@ void export_obj(const std::shared_ptr<const Geometry>& geom, std::ostream& outpu
 void export_off(const std::shared_ptr<const Geometry>& geom, std::ostream& output);
 void export_wrl(const std::shared_ptr<const Geometry>& geom, std::ostream& output);
 void export_dxf(const std::shared_ptr<const Geometry>& geom, std::ostream& output);
+
+struct DxfLayer {
+  std::string name;
+  int aci_color =
+    7;  // AutoCAD Color Index (7=white/black, 3=green, 5=blue, 4=cyan, 6=magenta, 2=yellow, 1=red)
+  Polygon2d geometry;
+};
+
+void export_dxf_layered(const std::vector<DxfLayer>& layers, std::ostream& output,
+                        bool units_inches = false);
 void export_svg(const std::shared_ptr<const Geometry>& geom, std::ostream& output,
                 const ExportInfo& exportInfo);
 void export_pov(const std::shared_ptr<const Geometry>& geom, std::ostream& output,
                 const ExportInfo& exportInfo);
+void export_step(const std::shared_ptr<const Geometry>& geom, std::ostream& output,
+                 const ExportInfo& exportInfo);
 void export_pdf(const std::shared_ptr<const Geometry>& geom, std::ostream& output,
                 const ExportInfo& exportInfo);
 void export_nefdbg(const std::shared_ptr<const Geometry>& geom, std::ostream& output);

@@ -239,6 +239,8 @@
      <addaction name="fileActionExportPDF"/>
      <addaction name="separator"/>
      <addaction name="fileActionExportImage"/>
+     <addaction name="fileActionExportStudioRender"/>
+     <addaction name="fileActionSaveQAScreenshot"/>
     </widget>
     <widget class="QMenu" name="menuPython">
      <property name="title">
@@ -387,6 +389,8 @@
     <addaction name="windowActionPreviousWindow"/>
     <addaction name="separator"/>
     <addaction name="windowActionJumpTo"/>
+    <addaction name="separator"/>
+    <addaction name="windowActionToggleLiveMcp"/>
    </widget>
    <addaction name="menu_File"/>
    <addaction name="menu_Edit"/>
@@ -1440,6 +1444,25 @@
     <string>Export as &amp;Image...</string>
    </property>
   </action>
+  <action name="fileActionExportStudioRender">
+   <property name="icon">
+    <iconset theme="chokusen-export-png"/>
+   </property>
+   <property name="text">
+    <string>Export Promo Studio &amp;Render...</string>
+   </property>
+  </action>
+  <action name="fileActionSaveQAScreenshot">
+   <property name="icon">
+    <iconset theme="chokusen-export-png"/>
+   </property>
+   <property name="text">
+    <string>Save &amp;QA Screenshot</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+Q</string>
+   </property>
+  </action>
   <action name="fileActionExportCSG">
    <property name="icon">
     <iconset theme="chokusen-export-csg"/>
@@ -1623,6 +1646,14 @@
   <action name="fileActionPythonSelectVenv">
    <property name="text">
     <string>Select Virtual Environment</string>
+   </property>
+  </action>
+  <action name="windowActionToggleLiveMcp">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Enable Live &amp;MCP Server (127.0.0.1:27183)</string>
    </property>
   </action>
  </widget>

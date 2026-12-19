@@ -92,6 +92,21 @@ public:
   friend std::ostream& operator<<(std::ostream& stream, const CurveDiscretizer& f);
   bool isFnSpecifiedAndOdd() const { return static_cast<int>(fn) & 1; }
 
+  double getStepLinearDeflection() const
+  {
+    if (fe > 0.0) return std::clamp(fe, 0.001, 2.0);
+    if (fn > 0.0) return std::clamp(2.0 / fn, 0.005, 1.0);
+    if (!isDefault()) return std::clamp(fs * 0.1, 0.005, 1.0);
+    return 0.05;
+  }
+
+  double getStepAngularDeflectionRad() const
+  {
+    constexpr double kPi = 3.14159265358979323846;
+    if (fn > 0.0) return std::clamp(2.0 * kPi / fn, 0.02, 0.5);
+    return std::clamp(fa * (kPi / 180.0), 0.02, 0.5);
+  }
+
 private:
   CurveDiscretizer(double fn, double fs, double fa) : fn(fn), fs(fs), fa(fa) {}
 

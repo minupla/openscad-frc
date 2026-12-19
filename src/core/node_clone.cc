@@ -30,6 +30,7 @@
 
 #include "core/CgalAdvNode.h"
 #include "core/ColorNode.h"
+#include "core/PartNode.h"
 #include "core/CsgOpNode.h"
 #include "core/ImportNode.h"
 #include "core/LinearExtrudeNode.h"
@@ -67,10 +68,10 @@ std::vector<ModuleInstantiation *> modinsts_list;
 NodeCloneFunc(CubeNode) NodeCloneFunc(SphereNode) NodeCloneFunc(CylinderNode)
   NodeCloneFunc(PolyhedronNode) NodeCloneFunc(SquareNode) NodeCloneFunc(CircleNode)
     NodeCloneFunc(PolygonNode) NodeCloneFunc(TransformNode) NodeCloneFunc(ColorNode)
-      NodeCloneFunc(RotateExtrudeNode) NodeCloneFunc(LinearExtrudeNode) NodeCloneFunc(CsgOpNode)
-        NodeCloneFunc(CgalAdvNode) NodeCloneFunc(RenderNode) NodeCloneFunc(SurfaceNode)
-          NodeCloneFunc(TextNode) NodeCloneFunc(OffsetNode) NodeCloneFunc(ProjectionNode)
-            NodeCloneFunc(GroupNode) NodeCloneFunc(ImportNode)
+      NodeCloneFunc(PartNode) NodeCloneFunc(RotateExtrudeNode) NodeCloneFunc(LinearExtrudeNode)
+        NodeCloneFunc(CsgOpNode) NodeCloneFunc(CgalAdvNode) NodeCloneFunc(RenderNode)
+          NodeCloneFunc(SurfaceNode) NodeCloneFunc(TextNode) NodeCloneFunc(OffsetNode)
+            NodeCloneFunc(ProjectionNode) NodeCloneFunc(GroupNode) NodeCloneFunc(ImportNode)
 #if defined(ENABLE_EXPERIMENTAL) && defined(ENABLE_CGAL)
               NodeCloneFunc(RoofNode)
 #endif
@@ -80,11 +81,11 @@ NodeCloneFunc(CubeNode) NodeCloneFunc(SphereNode) NodeCloneFunc(CylinderNode)
   std::shared_ptr<AbstractNode> clone = nullptr;
   NodeCloneUse(CubeNode) NodeCloneUse(SphereNode) NodeCloneUse(CylinderNode) NodeCloneUse(PolyhedronNode)
     NodeCloneUse(SquareNode) NodeCloneUse(CircleNode) NodeCloneUse(PolygonNode)
-      NodeCloneUse(TransformNode) NodeCloneUse(ColorNode) NodeCloneUse(RotateExtrudeNode)
-        NodeCloneUse(LinearExtrudeNode) NodeCloneUse(CsgOpNode) NodeCloneUse(CgalAdvNode)
-          NodeCloneUse(RenderNode) NodeCloneUse(SurfaceNode) NodeCloneUse(TextNode)
-            NodeCloneUse(OffsetNode) NodeCloneUse(ProjectionNode) NodeCloneUse(GroupNode)
-              NodeCloneUse(ImportNode)
+      NodeCloneUse(TransformNode) NodeCloneUse(ColorNode) NodeCloneUse(PartNode)
+        NodeCloneUse(RotateExtrudeNode) NodeCloneUse(LinearExtrudeNode) NodeCloneUse(CsgOpNode)
+          NodeCloneUse(CgalAdvNode) NodeCloneUse(RenderNode) NodeCloneUse(SurfaceNode)
+            NodeCloneUse(TextNode) NodeCloneUse(OffsetNode) NodeCloneUse(ProjectionNode)
+              NodeCloneUse(GroupNode) NodeCloneUse(ImportNode)
 #if defined(ENABLE_EXPERIMENTAL) && defined(ENABLE_CGAL)
                 NodeCloneUse(RoofNode)
 #endif

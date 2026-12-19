@@ -6,14 +6,61 @@
 #include <utility>
 #include <vector>
 
+#include "Feature.h"
 #include "core/Context.h"
 #include "core/Expression.h"
+#include "core/ModuleInstantiation.h"
 #include "core/Parameters.h"
 #include "core/SourceFileCache.h"
 #include "core/UserModule.h"
 #include "core/Value.h"
 #include "core/callables.h"
 #include "utils/printutils.h"
+
+namespace {
+
+bool isBareChildrenCall(const ModuleInstantiation *call)
+{
+  return call && call->name() == "children" && call->arguments.empty() &&
+         (!call->scope || (!call->scope->hasChildren() && call->scope->assignments.empty()));
+}
+
+bool scopeHasOnlyBareChildren(const std::shared_ptr<LocalScope>& scope)
+{
+  if (!scope || !scope->assignments.empty() || !scope->getUserModules().empty() ||
+      !scope->getUserFunctions().empty()) {
+    return false;
+  }
+  return scope->moduleInstantiations.size() == 1 &&
+         isBareChildrenCall(scope->moduleInstantiations[0].get());
+}
+
+bool isPassthroughPartShim(const UserModule *mod)
+{
+  if (!mod || mod->name != "part" || !mod->body) return false;
+  if (!mod->body->assignments.empty() || !mod->body->getUserModules().empty() ||
+      !mod->body->getUserFunctions().empty()) {
+    return false;
+  }
+  if (mod->body->moduleInstantiations.size() != 1) return false;
+  const auto& call = mod->body->moduleInstantiations[0];
+  if (isBareChildrenCall(call.get())) return true;
+  if (const auto *ifElse = dynamic_cast<const IfElseModuleInstantiation *>(call.get())) {
+    if (!ifElse->scope || !ifElse->scope->assignments.empty() ||
+        !ifElse->scope->getUserModules().empty() || !ifElse->scope->getUserFunctions().empty()) {
+      return false;
+    }
+    if (ifElse->scope->moduleInstantiations.size() != 1) return false;
+    const auto& thenCall = ifElse->scope->moduleInstantiations[0];
+    if (!thenCall || thenCall->name() != "color" || !scopeHasOnlyBareChildren(thenCall->scope)) {
+      return false;
+    }
+    return scopeHasOnlyBareChildren(ifElse->getElseScope());
+  }
+  return false;
+}
+
+}  // namespace
 
 void ScopeContext::init()
 {
@@ -56,7 +103,7 @@ boost::optional<InstantiableModule> ScopeContext::lookup_local_module(const std:
                                                                       const Location& loc) const
 {
   const auto defined = scope->lookup<UserModule *>(name);
-  if (defined) {
+  if (defined && !(Feature::ExperimentalPart.is_enabled() && isPassthroughPartShim(*defined))) {
     return InstantiableModule{get_shared_ptr(), *defined};
   }
   return Context::lookup_local_module(name, loc);
@@ -120,15 +167,17 @@ boost::optional<InstantiableModule> FileContext::lookup_local_module(const std::
     auto usedmod = SourceFileCache::instance()->lookup(m);
     if (usedmod) {
       if (const auto defined = usedmod->scope->lookup<UserModule *>(name)) {
-        // `use` can only be used in the top-level scope, so this next
-        // line *should* be always passing the BuiltinContext as the new parent.
-        // Improvement idea: puposefully get builtins from session() so this is never wrong.
-        ContextHandle<FileContext> context{Context::create<FileContext>(this->parent, usedmod)};
+        if (!isPassthroughPartShim(*defined)) {
+          // `use` can only be used in the top-level scope, so this next
+          // line *should* be always passing the BuiltinContext as the new parent.
+          // Improvement idea: puposefully get builtins from session() so this is never wrong.
+          ContextHandle<FileContext> context{Context::create<FileContext>(this->parent, usedmod)};
 #ifdef DEBUG
-        PRINTDB("FileContext for module %s::%s:", m % name);
-        PRINTDB("%s", context->dump());
+          PRINTDB("FileContext for module %s::%s:", m % name);
+          PRINTDB("%s", context->dump());
 #endif
-        return InstantiableModule{*context, *defined};
+          return InstantiableModule{*context, *defined};
+        }
       }
     }
   }

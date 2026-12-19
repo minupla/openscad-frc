@@ -18,3 +18,17 @@ bool write_png(std::ostream& output, unsigned char *pixels, int width, int heigh
   if (output.bad()) std::cerr << "Error writing to ostream\n";
   return output.good();
 }
+
+bool write_png_rgba(std::ostream& output, const unsigned char *pixels, int width, int height)
+{
+  std::vector<unsigned char> dataout;
+  lodepng::State state;
+  state.encoder.auto_convert = false;
+  state.info_png.color.colortype = LCT_RGBA;
+  state.info_png.color.bitdepth = 8;
+  const auto err = lodepng::encode(dataout, pixels, width, height, state);
+  if (err) return false;
+  output.write(reinterpret_cast<const char *>(dataout.data()), dataout.size());
+  if (output.bad()) std::cerr << "Error writing to ostream\n";
+  return output.good();
+}

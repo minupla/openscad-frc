@@ -26,6 +26,7 @@ class NodeVisitor : public BaseVisitor,
                     public Visitor<class SurfaceNode>,
                     public Visitor<class TransformNode>,
                     public Visitor<class ColorNode>,
+                    public Visitor<class PartNode>,
                     public Visitor<class OffsetNode>
 {
 public:
@@ -104,6 +105,10 @@ public:
     return visit(state, (const AbstractNode&)node);
   }
   Response visit(State& state, const ColorNode& node) override
+  {
+    return visit(state, (const AbstractNode&)node);
+  }
+  Response visit(State& state, const PartNode& node) override
   {
     return visit(state, (const AbstractNode&)node);
   }
