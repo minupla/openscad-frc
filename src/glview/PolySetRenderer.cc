@@ -342,18 +342,25 @@ void PolySetRenderer::drawTransparent(bool showedges, const ShaderUtils::ShaderI
 void PolySetRenderer::drawPolySets(const std::vector<VertexStateContainer>& containers, bool showedges,
                                    const ShaderUtils::ShaderInfo *shaderinfo) const
 {
-  // Only use shader if select rendering or showedges
+  // Only use shader if select rendering, studio rendering, or showedges
   const bool enable_shader =
     shaderinfo && ((shaderinfo->type == ShaderUtils::ShaderType::EDGE_RENDERING && showedges) ||
+                   shaderinfo->type == ShaderUtils::ShaderType::STUDIO_RENDERING ||
                    shaderinfo->type == ShaderUtils::ShaderType::SELECT_RENDERING);
   if (enable_shader) {
     GL_TRACE("glUseProgram(%d)", shaderinfo->resource.shader_program);
     GL_CHECKD(glUseProgram(shaderinfo->resource.shader_program));
-    if (shaderinfo->type == ShaderUtils::ShaderType::EDGE_RENDERING) {
-      GL_TRACE("glUniform1i(%d, %d)", shaderinfo->uniforms.at("show_edges") % showedges);
-      GL_CHECKD(glUniform1i(shaderinfo->uniforms.at("show_edges"), showedges));
+    if (shaderinfo->type == ShaderUtils::ShaderType::EDGE_RENDERING ||
+        shaderinfo->type == ShaderUtils::ShaderType::STUDIO_RENDERING) {
+      if (const auto uIt = shaderinfo->uniforms.find("show_edges");
+          uIt != shaderinfo->uniforms.end() && uIt->second >= 0) {
+        GL_TRACE("glUniform1i(%d, %d)", uIt->second % showedges);
+        GL_CHECKD(glUniform1i(uIt->second, showedges));
+      }
     }
-    VBOUtils::shader_attribs_enable(*shaderinfo);
+    if (shaderinfo->type == ShaderUtils::ShaderType::SELECT_RENDERING || showedges) {
+      VBOUtils::shader_attribs_enable(*shaderinfo);
+    }
   }
 
   for (const auto& container : containers) {
@@ -366,7 +373,9 @@ void PolySetRenderer::drawPolySets(const std::vector<VertexStateContainer>& cont
   }
 
   if (enable_shader) {
-    VBOUtils::shader_attribs_disable(*shaderinfo);
+    if (shaderinfo->type == ShaderUtils::ShaderType::SELECT_RENDERING || showedges) {
+      VBOUtils::shader_attribs_disable(*shaderinfo);
+    }
     glUseProgram(0);
   }
 }

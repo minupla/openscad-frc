@@ -10,6 +10,7 @@ enum class ShaderType {
   NONE,
   EDGE_RENDERING,
   SELECT_RENDERING,
+  STUDIO_RENDERING,
 };
 
 struct ShaderResource {
