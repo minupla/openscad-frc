@@ -92,7 +92,9 @@
 #include "core/CSGTreeEvaluator.h"
 #include "core/Context.h"
 #include "core/EvaluationSession.h"
+#include "core/ParamsJson.h"
 #include "core/RenderVariables.h"
+#include "json/json.hpp"
 #include "core/ScopeContext.h"
 #include "core/Settings.h"
 #include "core/customizer/CommentParser.h"
@@ -984,6 +986,8 @@ int openscad_main(int argc, char **argv)
       "pass settings value to the file export using the format section/key=value, e.g "
       "export-pdf/paper-size=a3. Use --help-export to list all available settings.")
     ("D,D", po::value<std::vector<std::string>>(), "var=val -pre-define variables")
+    ("params-json", po::value<std::string>(),
+      "JSON object or @path/to/file.json defining variables (quote-safe alternative to -D)")
     ("p,p", po::value<std::string>(), "customizer parameter file")
     ("P,P", po::value<std::string>(), "customizer parameter set")
 #ifdef ENABLE_EXPERIMENTAL
@@ -1203,6 +1207,25 @@ int openscad_main(int argc, char **argv)
     for (const auto& cmd : vm["D"].as<std::vector<std::string>>()) {
       commandline_commands += cmd;
       commandline_commands += ";\n";
+    }
+  }
+  if (vm.count("params-json")) {
+    try {
+      std::string raw = vm["params-json"].as<std::string>();
+      if (!raw.empty() && raw[0] == '@') {
+        const fs::path p = fs::u8path(raw.substr(1));
+        std::ifstream ifs(p, std::ios::binary);
+        if (!ifs.is_open()) {
+          LOG(message_group::Error, "Can't open --params-json file '%1$s'!", raw.substr(1));
+          return 1;
+        }
+        raw.assign((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+      }
+      const nlohmann::json parsed = nlohmann::json::parse(raw);
+      commandline_commands += jsonParamsToScadAssignments(parsed);
+    } catch (const std::exception& e) {
+      LOG(message_group::Error, "Invalid --params-json: %1$s", e.what());
+      return 1;
     }
   }
   if (vm.count("enable")) {

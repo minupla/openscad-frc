@@ -1076,6 +1076,7 @@ set(CORE_SOURCES
   src/core/NodeVisitor.cc
   src/core/OffsetNode.cc
   src/core/Parameters.cc
+  src/core/ParamsJson.cc
   src/core/ProjectionNode.cc
   src/core/RenderNode.cc
   src/core/RenderVariables.cc
@@ -1119,6 +1120,7 @@ set(CORE_SOURCES
   src/ext/lodepng/lodepng.cpp
   src/geometry/ClipperUtils.cc
   src/geometry/Geometry.cc
+  src/geometry/GeometryInspector.cc
   src/geometry/GeometryCache.cc
   src/geometry/GeometryEvaluator.cc
   src/geometry/GeometryUtils.cc
@@ -1609,6 +1611,11 @@ if (SNAPSHOT)
   set(SNAPSHOT_SUFFIX "-nightly")
   set(SNAPSHOT_NAME_SUFFIX " (Nightly)")
   target_compile_definitions(OpenSCADLibInternal PUBLIC OPENSCAD_SNAPSHOT)
+endif()
+option(ENABLE_DEV_RESOURCES_PATH "Embed source-tree fallback resources path for uninstalled local builds" ON)
+if (ENABLE_DEV_RESOURCES_PATH)
+  set_source_files_properties(src/platform/PlatformUtils.cc PROPERTIES
+    COMPILE_DEFINITIONS "OPENSCAD_DEV_RESOURCES_PATH=\"${CMAKE_SOURCE_DIR}\"")
 endif()
 set(WINDOWS_RESOURCE_PATH ${CMAKE_BINARY_DIR}/openscad_win32${SNAPSHOT_SUFFIX}.rc)
 set(MACOSX_BUNDLE_ICON_FILE icon${SNAPSHOT_SUFFIX}.icns)

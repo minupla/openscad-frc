@@ -55,6 +55,7 @@ static std::string lookupResourcesPath()
 #endif  // ifdef _WIN32
 #endif  // ifdef __APPLE__
 
+  bool found = false;
   fs::path tmpdir;
   for (int a = 0; searchpath[a] != nullptr; ++a) {
     tmpdir = resourcedir / searchpath[a];
@@ -66,10 +67,21 @@ static std::string lookupResourcesPath()
 
     if (is_directory(checkdir)) {
       resourcedir = tmpdir;
+      found = true;
       PRINTDB("Found resource folder '%s'", tmpdir.generic_string().c_str());
       break;
     }
   }
+#ifdef OPENSCAD_DEV_RESOURCES_PATH
+  if (!found) {
+    const fs::path devdir(OPENSCAD_DEV_RESOURCES_PATH);
+    if (is_directory(devdir / "color-schemes")) {
+      resourcedir = devdir;
+      found = true;
+    }
+  }
+#endif
+  (void)found;
 
   // resourcedir defaults to applicationPath
 #ifndef __EMSCRIPTEN__
