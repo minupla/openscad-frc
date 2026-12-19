@@ -52,6 +52,7 @@ class Preferences;
 class ProgressWidget;
 class ThrownTogetherRenderer;
 class AIDock;
+class GuiMcpServer;
 
 #include "RenderStatistic.h"
 #include "core/Tree.h"
@@ -306,6 +307,7 @@ private slots:
   // and adds the rubberband, the rubbreband is removed on shortcut key release.
   void onWindowShortcutNextPrevActivated();
   void onWindowShortcutExport3DActivated();
+  void on_windowActionToggleLiveMcp_triggered();
 
   void onEditorDockVisibilityChanged(bool isVisible);
   void onConsoleDockVisibilityChanged(bool isVisible);
@@ -488,6 +490,9 @@ private:
 
   QActionGroup *viewActionProjectionGroup;
   QActionGroup *previewModeGroup;
+
+  bool startLiveMcpServer(uint16_t port);
+  std::unique_ptr<GuiMcpServer> guiMcpServer;
 
 signals:
   void highlightError(int);

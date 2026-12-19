@@ -387,6 +387,8 @@
     <addaction name="windowActionPreviousWindow"/>
     <addaction name="separator"/>
     <addaction name="windowActionJumpTo"/>
+    <addaction name="separator"/>
+    <addaction name="windowActionToggleLiveMcp"/>
    </widget>
    <addaction name="menu_File"/>
    <addaction name="menu_Edit"/>
@@ -1623,6 +1625,14 @@
   <action name="fileActionPythonSelectVenv">
    <property name="text">
     <string>Select Virtual Environment</string>
+   </property>
+  </action>
+  <action name="windowActionToggleLiveMcp">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Enable Live &amp;MCP Server (127.0.0.1:27183)</string>
    </property>
   </action>
  </widget>
