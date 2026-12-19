@@ -1,0 +1,219 @@
+name: OpenSCAD FRC Builds & Releases
+
+on:
+  push:
+    branches:
+      - feat/frc-antigravity
+    tags:
+      - 'frc-v*'
+  pull_request:
+    branches:
+      - feat/frc-antigravity
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        type: boolean
+        description: 'Publish GitHub Release with all packaged platform archives'
+        required: false
+        default: false
+
+concurrency:
+  group: frc-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin-package:
+    name: Antigravity Plugin Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Package Antigravity Plugin ZIP
+        run: |
+          mkdir -p dist
+          python3 scripts/package-antigravity-plugin.py --out-dir dist
+      - name: Upload Antigravity Plugin Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: openscad-frc-antigravity-plugin
+          path: |
+            dist/openscad-frc-antigravity-plugin-*.zip
+            dist/openscad-frc-antigravity-plugin-*.zip.sha256
+
+  windows-ucrt64:
+    name: Windows x86_64 (UCRT64 + OCCT)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - name: Calculate PACBOY_PACKAGES
+        shell: bash
+        run: ./scripts/msys2-install-dependencies.sh
+      - name: Setup MSYS2 Environment
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: libxml2
+          pacboy: ${{ env.PACBOY_PACKAGES }}
+      - name: Configure & Build OpenSCAD FRC
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DEXPERIMENTAL=ON \
+            -DSNAPSHOT=ON \
+            -DENABLE_OCCT=ON \
+            -DENABLE_DEV_RESOURCES_PATH=OFF
+          cmake --build build -j4
+      - name: Run Unit Tests
+        run: |
+          ./build/OpenSCADUnitTests.exe
+      - name: Package Portable Windows Archive
+        shell: powershell
+        run: |
+          python scripts/package-windows-portable.py `
+            --build-dir build `
+            --msys-root C:\msys64\ucrt64 `
+            --out-dir dist
+      - name: Upload Windows Portable Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenSCAD-FRC-windows-x86_64
+          path: |
+            dist/OpenSCAD-FRC-*-windows-x86_64.zip
+            dist/OpenSCAD-FRC-*-windows-x86_64.zip.sha256
+
+  linux-x86_64:
+    name: Linux x86_64 (Ubuntu 24.04 Qt6 + OCCT)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - name: Install Dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          TZ: Etc/UTC
+        run: |
+          sudo USE_QT6=1 ./scripts/uni-get-dependencies.sh qt6
+      - name: Configure & Build OpenSCAD FRC
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DEXPERIMENTAL=ON \
+            -DSNAPSHOT=ON \
+            -DUSE_QT6=ON \
+            -DENABLE_OCCT=ON \
+            -DENABLE_DEV_RESOURCES_PATH=OFF
+          cmake --build build -j$(nproc)
+      - name: Run Unit Tests
+        run: |
+          xvfb-run -a ./build/OpenSCADUnitTests
+      - name: Package Linux Tarball
+        run: |
+          VER=$(python3 -c 'import json; print(json.load(open("antigravity-plugin/openscad-frc/plugin.json"))["version"])')
+          STAGE="dist/OpenSCAD-FRC-linux-x86_64"
+          rm -rf "$STAGE"
+          cmake --install build --prefix "$STAGE"
+          mkdir -p "$STAGE/antigravity-plugin"
+          cp -r antigravity-plugin/openscad-frc "$STAGE/antigravity-plugin/"
+          ARCHIVE="OpenSCAD-FRC-v${VER}-linux-x86_64.tar.gz"
+          tar -C dist -czf "dist/${ARCHIVE}" "OpenSCAD-FRC-linux-x86_64"
+          (cd dist && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenSCAD-FRC-linux-x86_64
+          path: |
+            dist/OpenSCAD-FRC-*-linux-x86_64.tar.gz
+            dist/OpenSCAD-FRC-*-linux-x86_64.tar.gz.sha256
+
+  macos-arm64:
+    name: macOS arm64 (Apple Silicon Qt6 + OCCT)
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - name: Install Homebrew Dependencies
+        run: |
+          brew install cmake ninja boost cgal eigen glew opencsg lib3mf libzip \
+            double-conversion cairo harfbuzz fontconfig freetype glib qt@6 \
+            qscintilla2 tbb opencascade pkg-config bison flex
+      - name: Configure & Build OpenSCAD FRC
+        run: |
+          QT6_PREFIX="$(brew --prefix qt@6)"
+          OCCT_PREFIX="$(brew --prefix opencascade)"
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DEXPERIMENTAL=ON \
+            -DSNAPSHOT=ON \
+            -DUSE_QT6=ON \
+            -DENABLE_OCCT=ON \
+            -DENABLE_DEV_RESOURCES_PATH=OFF \
+            -DCMAKE_PREFIX_PATH="${QT6_PREFIX};${OCCT_PREFIX}"
+          cmake --build build -j$(sysctl -n hw.ncpu)
+      - name: Run Unit Tests
+        run: |
+          ./build/OpenSCADUnitTests
+      - name: Package macOS Bundle Archive
+        run: |
+          VER=$(python3 -c 'import json; print(json.load(open("antigravity-plugin/openscad-frc/plugin.json"))["version"])')
+          mkdir -p dist/OpenSCAD-FRC-macos-arm64
+          if [ -d build/OpenSCAD.app ]; then
+            cp -R build/OpenSCAD.app dist/OpenSCAD-FRC-macos-arm64/OpenSCAD-FRC.app
+          else
+            cmake --install build --prefix dist/OpenSCAD-FRC-macos-arm64
+          fi
+          mkdir -p dist/OpenSCAD-FRC-macos-arm64/antigravity-plugin
+          cp -r antigravity-plugin/openscad-frc dist/OpenSCAD-FRC-macos-arm64/antigravity-plugin/
+          ARCHIVE="OpenSCAD-FRC-v${VER}-macos-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/OpenSCAD-FRC-macos-arm64 "dist/${ARCHIVE}"
+          shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenSCAD-FRC-macos-arm64
+          path: |
+            dist/OpenSCAD-FRC-*-macos-arm64.zip
+            dist/OpenSCAD-FRC-*-macos-arm64.zip.sha256
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [plugin-package, windows-ucrt64, linux-x86_64, macos-arm64]
+    if: startsWith(github.ref, 'refs/tags/frc-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Download All Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate Combined SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum *.zip *.tar.gz | sort > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/frc-v') && github.ref_name || format('frc-v{0}', '1.1.0') }}
+          name: OpenSCAD FRC ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: true
+          files: |
+            release-assets/*.zip
+            release-assets/*.tar.gz
+            release-assets/*.sha256
+            release-assets/SHA256SUMS.txt

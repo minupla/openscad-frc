@@ -1050,7 +1050,7 @@ int openscad_main(int argc, char **argv)
     ("mcp", "run as headless JSON-RPC 2.0 MCP server over stdin/stdout")
     ("studio", "render promotional studio lighting hero PNG (with soft floor shadow & SSAA)")
     ("studio-backdrop", po::value<std::string>()->default_value("studio_dark"),
-     "=preset - studio backdrop preset (studio_dark, studio_light, studio_crimson, transparent)")
+     "=preset - studio backdrop preset (studio_dark, studio_light, studio_crimson, rebels_red, transparent)")
     ("summary", po::value<std::vector<std::string>>(),
       "enable additional render summary and statistics: all | cache | time | camera | geometry | "
       "bounding-box | area")
@@ -1212,7 +1212,7 @@ int openscad_main(int argc, char **argv)
   if (studioMode && !StudioRenderOptions::isValidBackdrop(studioBackdrop)) {
     LOG(
       message_group::Error,
-      "Unknown --studio-backdrop '%1$s'. Use studio_dark, studio_light, studio_crimson, or transparent.",
+      "Unknown --studio-backdrop '%1$s'. Use studio_dark, studio_light, studio_crimson, rebels_red, or transparent.",
       studioBackdrop.c_str());
     return 1;
   }

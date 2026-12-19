@@ -55,7 +55,7 @@ bool StudioRenderOptions::isValidBackdrop(const std::string& b)
 {
   const std::string low = boost::algorithm::to_lower_copy(b);
   return low == "studio_dark" || low == "studio_light" || low == "studio_crimson" ||
-         low == "transparent";
+         low == "rebels_red" || low == "transparent";
 }
 
 bool StudioRenderOptions::isValidLighting(const std::string& l)
@@ -189,7 +189,7 @@ void drawStudioBackdropQuad(const std::string& preset)
   if (preset == "studio_light") {
     cCenter = {0.97f, 0.975f, 0.985f};
     cEdge = {0.79f, 0.81f, 0.85f};
-  } else if (preset == "studio_crimson") {
+  } else if (preset == "studio_crimson" || preset == "rebels_red") {
     cCenter = {0.20f, 0.06f, 0.07f};
     cEdge = {0.04f, 0.015f, 0.02f};
   }
@@ -298,7 +298,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
   const std::string lighting = boost::algorithm::to_lower_copy(opts.lighting);
   if (!StudioRenderOptions::isValidBackdrop(backdrop)) {
     outError = "Unknown studio backdrop '" + opts.backdrop +
-               "' (expected studio_dark, studio_light, studio_crimson, or transparent)";
+               "' (expected studio_dark, studio_light, studio_crimson, rebels_red, or transparent)";
     return false;
   }
   if (!StudioRenderOptions::isValidLighting(lighting)) {

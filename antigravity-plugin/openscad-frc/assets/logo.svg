@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- ~10% inset margin (24px) on transparent background; high-contrast badge for light & dark themes -->
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="#141821" stroke="#2c3548" stroke-width="4"/>
+
+  <!-- Subtle CNC datum crosshair & corner mounting holes -->
+  <g stroke="#2c3548" stroke-width="2" fill="none">
+    <circle cx="52" cy="52" r="6"/>
+    <circle cx="204" cy="52" r="6"/>
+    <circle cx="52" cy="204" r="6"/>
+    <circle cx="204" cy="204" r="6"/>
+  </g>
+
+  <!-- Isometric 3D CAD plate / cube assembly -->
+  <!-- Top face (Aluminum) -->
+  <polygon points="128,60 190,95 128,130 66,95" fill="#e6ecf2" stroke="#141821" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Left face (Rebels Red) -->
+  <polygon points="66,95 128,130 128,198 66,163" fill="#e01822" stroke="#141821" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Right face (FIRST Blue) -->
+  <polygon points="128,130 190,95 190,163 128,198" fill="#0f4bcb" stroke="#141821" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- CNC center bore + dogbone corner accent on top face -->
+  <ellipse cx="128" cy="95" rx="18" ry="10.5" fill="#141821"/>
+  <ellipse cx="128" cy="95" rx="10" ry="5.8" fill="#4da6ff" opacity="0.9"/>
+
+  <!-- Clean engineering chamfer highlights -->
+  <polyline points="66,95 128,130 190,95" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="128" y1="130" x2="128" y2="198" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Crisp 2702-inspired accent bar on right facet -->
+  <polygon points="142,140 176,121 176,133 142,152" fill="#ffffff" opacity="0.92"/>
+</svg>
