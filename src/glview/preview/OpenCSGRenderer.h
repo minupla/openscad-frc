@@ -57,7 +57,7 @@ public:
 class OpenCSGVBOProduct : public VertexStateContainer
 {
 public:
-  OpenCSGVBOProduct() = default;
+  explicit OpenCSGVBOProduct(bool alloc_vbo = true) : VertexStateContainer(alloc_vbo) {}
   OpenCSGVBOProduct(const OpenCSGVBOProduct& o) = delete;
   OpenCSGVBOProduct(OpenCSGVBOProduct&& o) = delete;
   virtual ~OpenCSGVBOProduct() = default;
@@ -69,6 +69,8 @@ public:
   }
 
   [[nodiscard]] const std::vector<OpenCSG::Primitive *>& primitives() const { return primitives_; }
+  void setTransparentOnly(bool v) { is_transparent_only_ = v; }
+  [[nodiscard]] bool isTransparentOnly() const { return is_transparent_only_; }
 
 private:
   // primitives_ is used to create the OpenCSG depth buffer (unlit rendering).
@@ -76,6 +78,7 @@ private:
   // Both may use the same underlying VBOs
   std::vector<OpenCSG::Primitive *> primitives_;
   std::vector<std::unique_ptr<OpenCSG::Primitive>> owned_primitives_;
+  bool is_transparent_only_ = false;
 };
 
 class OpenCSGRenderer : public VBORenderer
