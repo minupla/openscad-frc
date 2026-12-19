@@ -124,6 +124,10 @@
 #include "utils/exceptions.h"
 #include "utils/printutils.h"
 
+#ifndef OPENSCAD_NOGUI
+#include "gui/ai/GuiMcpServer.h"
+#endif
+
 #ifdef ENABLE_PYTHON
 #include "python/python_public.h"
 #endif
@@ -1007,6 +1011,10 @@ int openscad_main(int argc, char **argv)
       "JSON object or @path/to/file.json defining variables (quote-safe alternative to -D)")
     ("p,p", po::value<std::string>(), "customizer parameter file")
     ("P,P", po::value<std::string>(), "customizer parameter set")
+#ifndef OPENSCAD_NOGUI
+    ("gui-mcp-port", po::value<uint16_t>(),
+      "=port - start live GUI MCP HTTP server on 127.0.0.1:<port>")
+#endif
 #ifdef ENABLE_EXPERIMENTAL
     ("enable", po::value<std::vector<std::string>>(),
       ("enable experimental features (specify 'all' for enabling all available features): " +
@@ -1411,6 +1419,14 @@ int openscad_main(int argc, char **argv)
     std::string gui_test = "none";
     if (vm.count("run-all-gui-tests")) {
       gui_test = "all";
+    }
+    if (vm.count("gui-mcp-port")) {
+      const uint16_t port = vm["gui-mcp-port"].as<uint16_t>();
+      if (GuiMcpServer::isReservedPort(port)) {
+        LOG(message_group::Error, "Refusing to bind reserved local service port %1$d", port);
+        return 1;
+      }
+      GuiMcpServer::setStartupPort(port);
     }
     auto reset_window_settings = vm.count("reset-window-settings") > 0;
     rc = gui(inputFiles, original_path, argc, argv, gui_test, reset_window_settings);

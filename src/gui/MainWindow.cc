@@ -66,6 +66,7 @@
 #include <QProgressDialog>
 #include <QScreen>
 #include <QSettings>  //Include QSettings for direct operations on settings arrays
+#include <QSignalBlocker>
 #include <QSignalMapper>
 #include <QSoundEffect>
 #include <QSplitter>
@@ -152,6 +153,7 @@
 #include "gui/SettingsWriter.h"
 #include "gui/TabManager.h"
 #include "gui/UIUtils.h"
+#include "gui/ai/GuiMcpServer.h"
 #include "gui/input/InputDriverEvent.h"
 #include "gui/input/InputDriverManager.h"
 #include "io/dxfdim.h"
@@ -323,6 +325,18 @@ MainWindow::MainWindow(const QStringList& filenames) : rubberBandManager(this)
   this->hideFind();
   show();
   openRemainingFiles(filenames);
+
+  uint16_t mcpPort = GuiMcpServer::startupPort();
+  if (mcpPort == 0) {
+    bool ok = false;
+    const int envPort = qEnvironmentVariableIntValue("OPENSCAD_GUI_MCP_PORT", &ok);
+    if (ok && envPort > 0 && envPort <= 65535) {
+      mcpPort = static_cast<uint16_t>(envPort);
+    }
+  }
+  if (mcpPort > 0) {
+    startLiveMcpServer(mcpPort);
+  }
 }
 
 void MainWindow::setAllMouseViewActions()
@@ -627,6 +641,9 @@ void MainWindow::updateReorderMode(bool reorderMode)
 
 MainWindow::~MainWindow()
 {
+  if (guiMcpServer) {
+    guiMcpServer->stop();
+  }
   // The QWidget destructor deletes our child docks, and deleting a QDockWidget
   // reparents and hides it, which emits Dock::visibilityChanged and sends hide
   // events through our event filter. Qt only severs connections in ~QObject,
@@ -655,6 +672,9 @@ void MainWindow::closeEvent(QCloseEvent *event)
   }
 
   isClosing = true;
+  if (guiMcpServer) {
+    guiMcpServer->stop();
+  }
   progress_report_fin();
 
   // Log to stdout from now on
@@ -4053,6 +4073,40 @@ void MainWindow::setupAIDock()
   this->aiDock->hide();
 
   QObject::connect(this->aiDock, &Dock::visibilityChanged, this, &MainWindow::onAIDockVisibilityChanged);
+}
+
+bool MainWindow::startLiveMcpServer(uint16_t port)
+{
+  if (!guiMcpServer) {
+    guiMcpServer = std::make_unique<GuiMcpServer>(this);
+  }
+  std::string err;
+  if (!guiMcpServer->start(port, true, &err)) {
+    LOG(message_group::UI_Warning, "Failed to start Live GUI MCP server on port %1$d: %2$s", port, err);
+    if (windowActionToggleLiveMcp) {
+      const QSignalBlocker blocker(windowActionToggleLiveMcp);
+      windowActionToggleLiveMcp->setChecked(false);
+    }
+    return false;
+  }
+  LOG("Live GUI MCP server listening on http://127.0.0.1:%1$d/mcp", guiMcpServer->port());
+  if (windowActionToggleLiveMcp) {
+    const QSignalBlocker blocker(windowActionToggleLiveMcp);
+    windowActionToggleLiveMcp->setChecked(true);
+  }
+  return true;
+}
+
+void MainWindow::on_windowActionToggleLiveMcp_triggered()
+{
+  if (windowActionToggleLiveMcp && windowActionToggleLiveMcp->isChecked()) {
+    startLiveMcpServer(GuiMcpServer::DEFAULT_PORT);
+  } else {
+    if (guiMcpServer) {
+      guiMcpServer->stop();
+    }
+    LOG("Live GUI MCP server stopped.");
+  }
 }
 
 /**
