@@ -44,6 +44,7 @@ PACKAGE_LIST=(
     "lib3mf:p"
     "libzip:p"
     "mimalloc:p"
+    "opencascade:p"
     "double-conversion:p"
     "cairo:p"
     "ghostscript:p"

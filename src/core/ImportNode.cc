@@ -84,6 +84,7 @@ static std::shared_ptr<AbstractNode> do_import(const ModuleInstantiation *inst, 
     else if (ext == ".3mf") actualtype = ImportType::_3MF;
     else if (ext == ".svg") actualtype = ImportType::SVG;
     else if (ext == ".obj") actualtype = ImportType::OBJ;
+    else if (ext == ".step" || ext == ".stp") actualtype = ImportType::STEP;
   }
 
   auto node =
@@ -197,6 +198,17 @@ std::unique_ptr<const Geometry> ImportNode::createGeometry() const
   }
   case ImportType::OBJ: {
     g = optionally_center(import_obj(this->filename, loc), this->center);
+    break;
+  }
+  case ImportType::STEP: {
+    const auto filter = this->id ? this->id : this->layer;
+    auto ps = import_step(this->filename, this->discretizer, filter, loc);
+    if (ps && this->scale != 1.0) {
+      Transform3d sm = Transform3d::Identity();
+      sm.scale(this->scale);
+      ps->transform(sm);
+    }
+    g = optionally_center(std::move(ps), this->center);
     break;
   }
   case ImportType::SVG: {

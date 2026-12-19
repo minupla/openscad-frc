@@ -55,13 +55,23 @@ namespace {
 
 QString fileOpenFilter(const QString& pattern, QStringList extensions)
 {
-  if (extensions.isEmpty()) {
+  const bool defaultExtensions = extensions.isEmpty();
+  if (defaultExtensions) {
     extensions << "scad" << "csg";
 #ifdef ENABLE_PYTHON
     extensions << "py";
 #endif
   }
   extensions.replaceInStrings(QRegularExpression("^"), "*.");
+  if (defaultExtensions) {
+    return QString(
+             "OpenSCAD & CAD Files (%1 *.step *.stp);;"
+             "OpenSCAD Designs (%1);;"
+             "STEP CAD (*.step *.stp);;"
+             "Mesh & 2D Imports (*.stl *.3mf *.obj *.off *.dxf *.svg);;"
+             "All Files (*)")
+      .arg(extensions.join(" "));
+  }
   return pattern.arg(extensions.join(" "));
 }
 

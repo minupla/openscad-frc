@@ -73,6 +73,8 @@ set(ENABLE_HIDAPI "AUTO" CACHE STRING "Enable support for HIDAPI input driver")
 set_property(CACHE ENABLE_HIDAPI PROPERTY STRINGS "AUTO" "ON" "OFF")
 option(ENABLE_CGAL "Enable CGAL." ON)
 option(ENABLE_MANIFOLD "Enable Manifold." ON)
+set(ENABLE_OCCT "AUTO" CACHE STRING "Enable OpenCASCADE STEP import/export (AUTO/ON/OFF)")
+set_property(CACHE ENABLE_OCCT PROPERTY STRINGS "AUTO" "ON" "OFF")
 option(CMAKE_REQUIRE_FIND_PACKAGE_Lib3MF "Require Lib3MF." ON)
 option(ALLOW_BUNDLED_HIDAPI "Allow usage of bundled HIDAPI library (Windows only)." OFF)
 option(ENABLE_PYTHON "Enable experimental Python Interpreter" OFF)
@@ -778,6 +780,44 @@ else()
   message(STATUS "lib3mf: disabled (not found)")
 endif()
 
+set(OCCT_REQUIRED_COMPONENTS
+  FoundationClasses
+  ModelingData
+  ModelingAlgorithms
+  Visualization
+  ApplicationFramework
+  DataExchange
+)
+if(ENABLE_OCCT STREQUAL "AUTO")
+  find_package(OpenCASCADE QUIET COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
+  if(OpenCASCADE_FOUND)
+    message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
+    if(OpenCASCADE_INCLUDE_DIR)
+      target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+    endif()
+    target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
+    target_link_libraries(OpenSCADLibInternal PUBLIC
+      TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
+      TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
+      TKG3d TKG2d TKMath TKernel)
+  else()
+    message(STATUS "OpenCASCADE (STEP): disabled (not found)")
+  endif()
+elseif(ENABLE_OCCT)
+  find_package(OpenCASCADE REQUIRED COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
+  message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
+  if(OpenCASCADE_INCLUDE_DIR)
+    target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
+  endif()
+  target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
+  target_link_libraries(OpenSCADLibInternal PUBLIC
+    TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
+    TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
+    TKG3d TKG2d TKMath TKernel)
+else()
+  message(STATUS "OpenCASCADE (STEP): disabled per user request")
+endif()
+
 # Automatically add the current source and build directories to the include path.
 set(CMAKE_INCLUDE_CURRENT_DIR ON) # (does not propagate down to subdirectories)
 
@@ -1150,12 +1190,15 @@ set(CORE_SOURCES
   src/io/export_stl.cc
   src/io/export_svg.cc
   src/io/export_pov.cc
+  src/io/export_step.cc
   src/io/export_param.cc
   src/io/export_wrl.cc
   src/io/fileutils.cc
   src/io/import_json.cc
   src/io/import_obj.cc
   src/io/import_off.cc
+  src/io/import_step.cc
+  src/io/occt_step_bridge.cc
   src/io/import_stl.cc
   src/io/import_svg.cc
   src/platform/PlatformUtils.cc
@@ -1566,6 +1609,9 @@ set_source_files_properties(
   src/geometry/roof_vd.cc
   src/geometry/manifold/manifold-applyops-minkowski.cc
   src/io/DxfData.cc
+  src/io/export_step.cc
+  src/io/import_step.cc
+  src/io/occt_step_bridge.cc
   src/utils/calc.cc
   src/utils/degree_trig.cc
   PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)

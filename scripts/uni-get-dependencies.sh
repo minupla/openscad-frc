@@ -21,6 +21,7 @@ get_fedora_deps()
  dnf -y install libffi-devel
  dnf -y install redhat-rpm-config
  dnf -y install qtchooser
+ dnf -y install opencascade-devel
 }
 
 get_qomo_deps()
@@ -98,7 +99,10 @@ get_debian_deps()
   libboost-regex-dev libboost-system-dev libcairo2-dev libcgal-dev \
   libdouble-conversion-dev libeigen3-dev libffi-dev libfontconfig-dev \
   libfreetype-dev libgl1-mesa-dev libglew-dev libglib2.0-dev libgmp-dev \
-  libharfbuzz-dev libmimalloc-dev libmpfr-dev libopencsg-dev \
+  libharfbuzz-dev libmimalloc-dev libmpfr-dev libocct-data-exchange-dev \
+  libocct-foundation-dev libocct-modeling-algorithms-dev \
+  libocct-modeling-data-dev libocct-ocaf-dev libocct-visualization-dev \
+  libopencsg-dev \
   libtbb-dev libxi-dev libxml2-dev libxmu-dev libssl-dev \
   libzip-dev nettle-dev ninja-build nodejs pkg-config python3-dev \
   python3-setuptools python3-venv ragel xvfb

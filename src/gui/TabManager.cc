@@ -538,7 +538,7 @@ void TabManager::openTabFile(const QString& filename)
     parent->updateRecentFiles(filename);
   } else {
     editor->filepath = "";
-    editor->setPlainText(cmd.arg(filename));
+    editor->setPlainText(cmd.arg(QDir::fromNativeSeparators(filename)));
   }
   refreshDocument();
 

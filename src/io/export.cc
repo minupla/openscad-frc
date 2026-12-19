@@ -103,9 +103,11 @@ Containers& containers()
     add_item(*containers, {FileFormat::PNG, "png", "png", "PNG"});
     add_item(*containers, {FileFormat::PDF, "pdf", "pdf", "PDF"});
     add_item(*containers, {FileFormat::POV, "pov", "pov", "POV"});
+    add_item(*containers, {FileFormat::STEP, "step", "step", "STEP"});
 
     // Alias
     containers->identifierToInfo["stl"] = containers->identifierToInfo["asciistl"];
+    containers->identifierToInfo["stp"] = containers->identifierToInfo["step"];
     return containers;
   }();
   return *containers;
@@ -175,7 +177,7 @@ bool is3D(FileFormat format)
   return format == FileFormat::ASCII_STL || format == FileFormat::BINARY_STL ||
          format == FileFormat::OBJ || format == FileFormat::OFF || format == FileFormat::WRL ||
          format == FileFormat::_3MF || format == FileFormat::NEFDBG || format == FileFormat::NEF3 ||
-         format == FileFormat::POV;
+         format == FileFormat::POV || format == FileFormat::STEP;
 }
 
 bool is2D(FileFormat format)
@@ -234,6 +236,7 @@ void exportFile(const std::shared_ptr<const Geometry>& root_geom, std::ostream& 
   case FileFormat::SVG:        export_svg(root_geom, output, exportInfo); break;
   case FileFormat::PDF:        export_pdf(root_geom, output, exportInfo); break;
   case FileFormat::POV:        export_pov(root_geom, output, exportInfo); break;
+  case FileFormat::STEP:       export_step(root_geom, output, exportInfo); break;
 #ifdef ENABLE_CGAL
   case FileFormat::NEFDBG: export_nefdbg(root_geom, output); break;
   case FileFormat::NEF3:   export_nef3(root_geom, output); break;
