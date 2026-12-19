@@ -33,6 +33,7 @@ public:
   Response visit(State& state, const CsgOpNode& node) override;
   Response visit(State& state, const TransformNode& node) override;
   Response visit(State& state, const ColorNode& node) override;
+  Response visit(State& state, const PartNode& node) override;
   Response visit(State& state, const RenderNode& node) override;
   Response visit(State& state, const CgalAdvNode& node) override;
 

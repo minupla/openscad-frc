@@ -1111,10 +1111,12 @@ set(CORE_SOURCES
   src/core/LinearExtrudeNode.cc
   src/core/LocalScope.cc
   src/core/node_clone.cc
+  src/core/McpServer.cc
   src/core/ModuleInstantiation.cc
   src/core/NodeDumper.cc
   src/core/NodeVisitor.cc
   src/core/OffsetNode.cc
+  src/core/PartNode.cc
   src/core/Parameters.cc
   src/core/ParamsJson.cc
   src/core/ProjectionNode.cc
@@ -1162,7 +1164,9 @@ set(CORE_SOURCES
   src/geometry/Geometry.cc
   src/geometry/GeometryInspector.cc
   src/geometry/GeometryCache.cc
+  src/geometry/CncPlateExporter.cc
   src/geometry/GeometryEvaluator.cc
+  src/geometry/PartAnalyzer.cc
   src/geometry/GeometryUtils.cc
   src/geometry/PolySet.cc
   src/geometry/PolySetBuilder.cc
@@ -1343,6 +1347,7 @@ if(NULLGL)
     src/glview/NULLGL.cc # contains several 'nullified' versions of above .cc files
     src/glview/OffscreenView.cc
     src/glview/OffscreenContextNULL.cc
+    src/glview/StudioRenderer.cc
     src/io/export_png.cc
     src/io/imageutils.cc)
 else()
@@ -1356,6 +1361,7 @@ else()
     src/glview/VertexState.cc
     src/glview/VBORenderer.cc
     src/glview/LeafVBOCache.cc
+    src/glview/StudioRenderer.cc
     src/glview/GLView.cc
     src/glview/hershey.cc
     src/glview/OffscreenView.cc

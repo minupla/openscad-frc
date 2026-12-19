@@ -92,6 +92,7 @@
 #include "core/CSGTreeEvaluator.h"
 #include "core/Context.h"
 #include "core/EvaluationSession.h"
+#include "core/McpServer.h"
 #include "core/ParamsJson.h"
 #include "core/RenderVariables.h"
 #include "json/json.hpp"
@@ -111,6 +112,7 @@
 #include "glview/ColorMap.h"
 #include "glview/OffscreenView.h"
 #include "glview/RenderSettings.h"
+#include "glview/StudioRenderer.h"
 #include "handle_dep.h"
 #include "io/export.h"
 #include "io/fileutils.h"
@@ -189,6 +191,8 @@ struct CommandLine {
   const AnimateArgs animate;
   const std::vector<std::string> summaryOptions;
   const std::string summaryFile;
+  const bool studio_mode = false;
+  const std::string studio_backdrop;
 };
 
 namespace {
@@ -508,9 +512,11 @@ int do_export(const CommandLine& cmd, const RenderVariables& render_variables, F
     GeometryEvaluator geomevaluator(tree);
     std::unique_ptr<OffscreenView> glview;
     std::shared_ptr<const Geometry> root_geom;
-    if ((export_format == FileFormat::ECHO || export_format == FileFormat::PNG) &&
-        (cmd.viewOptions.renderer == RenderType::OPENCSG ||
-         cmd.viewOptions.renderer == RenderType::THROWNTOGETHER)) {
+    if (export_format == FileFormat::PNG && cmd.studio_mode) {
+      // Studio renderer operates directly on the preview AST/PolySet tree so colors & glass stay intact.
+    } else if ((export_format == FileFormat::ECHO || export_format == FileFormat::PNG) &&
+               (cmd.viewOptions.renderer == RenderType::OPENCSG ||
+                cmd.viewOptions.renderer == RenderType::THROWNTOGETHER)) {
       // OpenCSG or throwntogether png -> just render a preview
       glview = prepare_preview(tree, cmd.viewOptions, camera);
       if (!glview) return 1;
@@ -549,17 +555,28 @@ int do_export(const CommandLine& cmd, const RenderVariables& render_variables, F
 
     if (export_format == FileFormat::PNG) {
       bool success = true;
+      std::string studioErr;
       bool const wrote = with_output(
         cmd.is_stdout, filename_str,
-        [&success, &root_geom, &cmd, &camera, &glview](std::ostream& stream) {
-          if (cmd.viewOptions.renderer == RenderType::BACKEND_SPECIFIC ||
-              cmd.viewOptions.renderer == RenderType::GEOMETRY) {
+        [&success, &studioErr, &tree, &root_geom, &cmd, &camera, &glview](std::ostream& stream) {
+          if (cmd.studio_mode) {
+            StudioRenderOptions studioOpts;
+            studioOpts.width = camera.pixel_width;
+            studioOpts.height = camera.pixel_height;
+            studioOpts.backdrop = cmd.studio_backdrop;
+            studioOpts.show_edges = cmd.viewOptions["edges"];
+            success = renderStudioPng(tree, camera, studioOpts, stream, studioErr);
+          } else if (cmd.viewOptions.renderer == RenderType::BACKEND_SPECIFIC ||
+                     cmd.viewOptions.renderer == RenderType::GEOMETRY) {
             success = export_png(root_geom, cmd.viewOptions, camera, stream);
           } else {
             success = export_png(*glview, stream);
           }
         },
         std::ios::out | std::ios::binary);
+      if (!studioErr.empty()) {
+        LOG(message_group::Error, "%1$s", studioErr);
+      }
       if (!success || !wrote) {
         return 1;
       }
@@ -1022,6 +1039,10 @@ int openscad_main(int argc, char **argv)
       ("=view options: " + boost::algorithm::join(viewOptions.names(), " | ")).c_str())
     ("projection", po::value<std::string>(), "=(o)rtho or (p)erspective when exporting png")
     ("csglimit", po::value<unsigned int>(), "=n -stop rendering at n CSG elements when exporting png")
+    ("mcp", "run as headless JSON-RPC 2.0 MCP server over stdin/stdout")
+    ("studio", "render promotional studio lighting hero PNG (with soft floor shadow & SSAA)")
+    ("studio-backdrop", po::value<std::string>()->default_value("studio_dark"),
+     "=preset - studio backdrop preset (studio_dark, studio_light, studio_crimson, transparent)")
     ("summary", po::value<std::vector<std::string>>(),
       "enable additional render summary and statistics: all | cache | time | camera | geometry | "
       "bounding-box | area")
@@ -1175,6 +1196,18 @@ int openscad_main(int argc, char **argv)
   viewOptions.previewer = (viewOptions.renderer == RenderType::THROWNTOGETHER)
                             ? Previewer::THROWNTOGETHER
                             : Previewer::OPENCSG;
+  const bool studioMode = vm.count("studio") > 0;
+  std::string studioBackdrop =
+    vm.count("studio-backdrop")
+      ? boost::algorithm::to_lower_copy(vm["studio-backdrop"].as<std::string>())
+      : std::string("studio_dark");
+  if (studioMode && !StudioRenderOptions::isValidBackdrop(studioBackdrop)) {
+    LOG(
+      message_group::Error,
+      "Unknown --studio-backdrop '%1$s'. Use studio_dark, studio_light, studio_crimson, or transparent.",
+      studioBackdrop.c_str());
+    return 1;
+  }
   if (vm.count("view")) {
     const auto& viewOptionValues = vm["view"].as<CommaSeparatedVector>();
 
@@ -1289,7 +1322,11 @@ int openscad_main(int argc, char **argv)
   }
 
   AnimateArgs const animate = get_animate(vm);
-  const Camera camera = get_camera(vm);
+  Camera camera = get_camera(vm);
+  if (studioMode && !vm.count("imgsize")) {
+    camera.pixel_width = 1920;
+    camera.pixel_height = 1080;
+  }
 
   if (animate.frames) {
     for (const auto& filename : output_files) {
@@ -1304,6 +1341,15 @@ int openscad_main(int argc, char **argv)
   }
 
   PRINTDB("Application location detected as %s", applicationPath);
+
+  if (vm.count("mcp")) {
+    parser_init();
+    localization_init();
+    if (!vm.count("backend")) {
+      RenderSettings::inst()->backend3D = DEFAULT_RENDERING_BACKEND_3D;
+    }
+    return runMcpStdioServer(original_path);
+  }
 
   auto cmdlinemode = false;
   if (!output_files.empty()) {  // cmd-line mode
@@ -1339,7 +1385,9 @@ int openscad_main(int argc, char **argv)
                                 animate,
                                 vm.count("summary") ? vm["summary"].as<std::vector<std::string>>()
                                                     : std::vector<std::string>{},
-                                vm.count("summary-file") ? vm["summary-file"].as<std::string>() : ""};
+                                vm.count("summary-file") ? vm["summary-file"].as<std::string>() : "",
+                                studioMode,
+                                studioBackdrop};
           rc |= cmdline(cmd);
         }
       }

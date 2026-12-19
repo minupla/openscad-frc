@@ -29,9 +29,14 @@
 #include <sys/stat.h>
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QClipboard>
+#include <QComboBox>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
 #include <QDockWidget>
 #include <QDropEvent>
 #include <QElapsedTimer>
@@ -40,7 +45,10 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetrics>
+#include <QFormLayout>
 #include <QHBoxLayout>
+#include "glview/StudioRenderer.h"
+#include "json/json.hpp"
 #include <QIcon>
 #include <QImage>
 #include <QImageWriter>
@@ -1203,6 +1211,192 @@ void MainWindow::on_fileActionOpen_triggered()
       return;
     }
     tabManager->open(i.filePath());
+  }
+}
+
+void MainWindow::on_fileActionSaveQAScreenshot_triggered()
+{
+  const QImage img = qglview->grabFrame();
+  if (img.isNull()) {
+    LOG(message_group::UI_Warning, "Failed to grab framebuffer for QA screenshot");
+    return;
+  }
+
+  QString docPath;
+  if (activeEditor && !activeEditor->filepath.isEmpty()) {
+    docPath = activeEditor->filepath;
+  }
+
+  QDir qaDir;
+  bool dirReady = false;
+  if (!docPath.isEmpty()) {
+    const QFileInfo docInfo(docPath);
+    QDir candidate(docInfo.absolutePath() + "/qa_screenshots");
+    if (candidate.exists() || candidate.mkpath(".")) {
+      QFile probe(candidate.filePath(".qa_write_probe"));
+      if (probe.open(QIODevice::WriteOnly)) {
+        probe.close();
+        probe.remove();
+        qaDir = candidate;
+        dirReady = true;
+      }
+    }
+  }
+  if (!dirReady) {
+    qaDir = QDir(QDir::tempPath() + "/openscad-qa");
+    dirReady = qaDir.exists() || qaDir.mkpath(".");
+  }
+  if (!dirReady) {
+    LOG(message_group::UI_Warning, "Failed to create QA screenshot output directory");
+    return;
+  }
+
+  const QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
+  const QString latestPng = qaDir.filePath("qa_latest.png");
+  const QString stampedPng = qaDir.filePath("qa_" + stamp + ".png");
+  const QString latestJson = qaDir.filePath("qa_latest.json");
+
+  const bool savedLatest = qglview->save(latestPng.toUtf8().constData());
+  qglview->save(stampedPng.toUtf8().constData());
+
+  const Eigen::Vector3d vpr = qglview->cam.getVpr();
+  const Eigen::Vector3d vpt = qglview->cam.getVpt();
+  const double vpd = qglview->cam.zoomValue();
+  const size_t treeElems = this->rootProduct ? this->rootProduct->size() : 0u;
+
+  nlohmann::json meta = {
+    {"timestamp", QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString()},
+    {"active_file", docPath.toStdString()},
+    {"screenshot_latest", latestPng.toStdString()},
+    {"screenshot_timestamped", stampedPng.toStdString()},
+    {"width", img.width()},
+    {"height", img.height()},
+    {"camera",
+     {
+       {"vpr", {vpr.x(), vpr.y(), vpr.z()}},
+       {"vpt", {vpt.x(), vpt.y(), vpt.z()}},
+       {"vpd", vpd},
+     }},
+    {"normalized_tree_elements", treeElems},
+  };
+  {
+    std::ofstream jfs(std::filesystem::u8path(latestJson.toStdString()), std::ios::binary);
+    if (jfs.is_open()) {
+      const std::string dumped = meta.dump(2);
+      jfs.write(dumped.data(), static_cast<std::streamsize>(dumped.size()));
+    }
+  }
+
+  if (auto *clipboard = QApplication::clipboard()) {
+    clipboard->setImage(img);
+  }
+  if (savedLatest) {
+    LOG("Saved QA screenshot: %1$s (copied to clipboard)", latestPng.toStdString());
+  } else {
+    LOG(message_group::UI_Warning, "Failed writing QA screenshot: %1$s", latestPng.toStdString());
+  }
+}
+
+void MainWindow::on_fileActionExportStudioRender_triggered()
+{
+  if (!this->rootNode) {
+    QMessageBox::information(this, _("Studio Render"),
+                             _("Nothing to render yet. Compile & Preview (F5) a design first."));
+    return;
+  }
+
+  QDialog dlg(this);
+  dlg.setWindowTitle(_("Export Promo Studio Render"));
+  auto *layout = new QFormLayout(&dlg);
+
+  auto *resCombo = new QComboBox(&dlg);
+  resCombo->addItem("1080p Full HD (1920 x 1080)", QSize(1920, 1080));
+  resCombo->addItem("1440p QHD (2560 x 1440)", QSize(2560, 1440));
+  resCombo->addItem("4K UHD (3840 x 2160)", QSize(3840, 2160));
+  resCombo->addItem("Square Promo (2048 x 2048)", QSize(2048, 2048));
+  layout->addRow(_("Resolution:"), resCombo);
+
+  auto *backdropCombo = new QComboBox(&dlg);
+  backdropCombo->addItem("Studio Dark Gradient", QStringLiteral("studio_dark"));
+  backdropCombo->addItem("Studio Light Sweep", QStringLiteral("studio_light"));
+  backdropCombo->addItem("Studio Crimson Dark", QStringLiteral("studio_crimson"));
+  backdropCombo->addItem("Transparent Alpha PNG", QStringLiteral("transparent"));
+  layout->addRow(_("Backdrop:"), backdropCombo);
+
+  auto *lightingCombo = new QComboBox(&dlg);
+  lightingCombo->addItem("Three-Point Studio", QStringLiteral("three_point"));
+  lightingCombo->addItem("Dramatic Hero Rim", QStringLiteral("dramatic"));
+  lightingCombo->addItem("Bright Even Key", QStringLiteral("bright"));
+  layout->addRow(_("Lighting:"), lightingCombo);
+
+  auto *ssaaCheck = new QCheckBox(_("2x Supersampled Anti-Aliasing (SSAA)"), &dlg);
+  ssaaCheck->setChecked(true);
+  layout->addRow(QString(), ssaaCheck);
+
+  auto *shadowCheck = new QCheckBox(_("Soft Floor Contact Shadow"), &dlg);
+  shadowCheck->setChecked(true);
+  layout->addRow(QString(), shadowCheck);
+
+  auto *reflectionCheck = new QCheckBox(_("Subtle Floor Reflection"), &dlg);
+  reflectionCheck->setChecked(false);
+  layout->addRow(QString(), reflectionCheck);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+  layout->addRow(buttons);
+
+  if (dlg.exec() != QDialog::Accepted) return;
+
+  QString defaultPath;
+  if (activeEditor && !activeEditor->filepath.isEmpty()) {
+    const QFileInfo fi(activeEditor->filepath);
+    defaultPath = fi.absolutePath() + "/" + fi.completeBaseName() + "_studio.png";
+  } else {
+    defaultPath = QStringLiteral("studio_render.png");
+  }
+
+  const QString savePath = QFileDialog::getSaveFileName(this, _("Save Promo Studio Render"), defaultPath,
+                                                        _("PNG Images (*.png)"));
+  if (savePath.isEmpty()) return;
+
+  const QSize sz = resCombo->currentData().toSize();
+  StudioRenderOptions opts;
+  opts.width = static_cast<uint32_t>(sz.width());
+  opts.height = static_cast<uint32_t>(sz.height());
+  opts.ssaa = ssaaCheck->isChecked() ? 2 : 1;
+  opts.backdrop = backdropCombo->currentData().toString().toStdString();
+  opts.lighting = lightingCombo->currentData().toString().toStdString();
+  opts.floor_shadow = shadowCheck->isChecked();
+  opts.floor_reflection = reflectionCheck->isChecked();
+  opts.show_edges = viewActionShowEdges && viewActionShowEdges->isChecked();
+
+  Camera cam = this->qglview->cam;
+  cam.pixel_width = opts.width;
+  cam.pixel_height = opts.height;
+  cam.viewall = false;
+  cam.autocenter = false;
+
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  if (this->qglview) this->qglview->doneCurrent();
+  std::string err;
+  bool ok = false;
+  std::ofstream ofs(std::filesystem::u8path(savePath.toStdString()), std::ios::out | std::ios::binary);
+  if (!ofs.is_open()) {
+    err = "Failed to open output file for writing";
+  } else {
+    ok = renderStudioPng(this->tree, cam, opts, ofs, err);
+    ofs.close();
+  }
+  QApplication::restoreOverrideCursor();
+  if (this->qglview) this->qglview->update();
+
+  if (ok) {
+    LOG("Exported promo studio render (%1$ux%2$u, %3$s): %4$s", opts.width, opts.height, opts.backdrop,
+        savePath.toStdString());
+    statusBar()->showMessage(QString("Saved studio render: %1").arg(savePath), 5000);
+  } else {
+    QMessageBox::warning(this, _("Studio Render Failed"), QString::fromStdString(err));
   }
 }
 

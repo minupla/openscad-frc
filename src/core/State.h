@@ -22,9 +22,14 @@ public:
   void setNumChildren(unsigned int numc) { this->numchildren = numc; }
   void setParent(const std::shared_ptr<const AbstractNode>& parent) { this->parentnode = parent; }
   void setMatrix(const Transform3d& m) { this->matrix_ = m; }
-  void setColor(const Color4f& c) { this->color_ = c; }
+  void setColor(const Color4f& c, bool fromPart = false)
+  {
+    this->color_ = c;
+    FLAG(this->flags, COLOR_FROM_PART, fromPart);
+  }
   void setPreferNef(bool on) { FLAG(this->flags, PREFERNEF, on); }
   [[nodiscard]] bool preferNef() const { return this->flags & PREFERNEF; }
+  [[nodiscard]] bool colorFromPart() const { return this->flags & COLOR_FROM_PART; }
 
   [[nodiscard]] bool isPrefix() const { return this->flags & PREFIX; }
   [[nodiscard]] bool isPostfix() const { return this->flags & POSTFIX; }
@@ -42,7 +47,8 @@ private:
     POSTFIX = 0x02u,
     PREFERNEF = 0x04u,
     HIGHLIGHT = 0x08u,
-    BACKGROUND = 0x10u
+    BACKGROUND = 0x10u,
+    COLOR_FROM_PART = 0x20u
   };
 
   constexpr void FLAG(unsigned int& var, StateFlags flag, bool on)

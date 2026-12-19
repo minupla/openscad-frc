@@ -14,6 +14,7 @@
 #include "core/ColorNode.h"
 #include "core/CsgOpNode.h"
 #include "core/ModuleInstantiation.h"
+#include "core/PartNode.h"
 #include "core/RenderNode.h"
 #include "core/State.h"
 #include "core/TransformNode.h"
@@ -289,7 +290,25 @@ Response CSGTreeEvaluator::visit(State& state, const TransformNode& node)
 Response CSGTreeEvaluator::visit(State& state, const ColorNode& node)
 {
   if (state.isPrefix()) {
-    if (!state.color().isValid()) state.setColor(node.color);
+    // Allow explicit ColorNode to override an inherited PartNode default color,
+    // while outer ColorNode wrappers still take precedence over inner ColorNodes.
+    if (!state.color().isValid() || state.colorFromPart()) {
+      state.setColor(node.color, /*fromPart=*/false);
+    }
+  }
+  if (state.isPostfix()) {
+    applyToChildren(state, node, OpenSCADOperator::UNION);
+    addToParent(state, node);
+  }
+  return Response::ContinueTraversal;
+}
+
+Response CSGTreeEvaluator::visit(State& state, const PartNode& node)
+{
+  if (state.isPrefix()) {
+    if ((node.color.hasRgb() || node.color.hasAlpha()) && !state.color().isValid()) {
+      state.setColor(node.color, /*fromPart=*/true);
+    }
   }
   if (state.isPostfix()) {
     applyToChildren(state, node, OpenSCADOperator::UNION);

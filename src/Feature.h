@@ -13,6 +13,7 @@ public:
   using iterator = list_t::iterator;
 
   static const Feature ExperimentalRoof;
+  static const Feature ExperimentalPart;
   static const Feature ExperimentalInputDriverDBus;
   static const Feature ExperimentalLazyUnion;
   static const Feature ExperimentalVxORenderersIndexing;

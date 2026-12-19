@@ -17,6 +17,7 @@
 #include "core/LinearExtrudeNode.h"
 #include "core/ModuleInstantiation.h"
 #include "core/OffsetNode.h"
+#include "core/PartNode.h"
 #include "core/ProjectionNode.h"
 #include "core/RenderNode.h"
 #include "core/RoofNode.h"
@@ -103,7 +104,13 @@ std::shared_ptr<const Geometry> GeometryEvaluator::evaluateGeometry(const Abstra
         bool convex = bool(
           ps->convexValue());  // bool is true only if tribool is true, (not indeterminate and not false)
         if (!convex) {
-          ps = PolySetUtils::tessellate_faces(*ps);
+          if (auto cached = ps->cachedTessellated()) {
+            ps = cached;
+          } else {
+            std::shared_ptr<const PolySet> tess = PolySetUtils::tessellate_faces(*ps);
+            ps->setCachedTessellated(tess);
+            ps = std::move(tess);
+          }
         }
       }
       return ps;
@@ -492,6 +499,32 @@ Response GeometryEvaluator::visit(State& state, const ColorNode& node)
           if (mutableGeom) mutableGeom->setColor(node.color);
           geom = mutableGeom;
         }
+      }
+    } else {
+      geom = smartCacheGet(node, state.preferNef());
+    }
+    addToParent(state, node, geom);
+    node.progress_report();
+  }
+  return Response::ContinueTraversal;
+}
+
+Response GeometryEvaluator::visit(State& state, const PartNode& node)
+{
+  if (state.isPrefix() && isSmartCached(node)) return Response::PruneTraversal;
+  if (state.isPostfix()) {
+    std::shared_ptr<const Geometry> geom;
+    if (!isSmartCached(node)) {
+      ResultObject res = applyToChildren(node, OpenSCADOperator::UNION);
+      if ((geom = res.constptr())) {
+        if ((node.color.hasRgb() || node.color.hasAlpha()) && !geom->hasAllColorsAssigned()) {
+          auto mutableGeom = res.asMutableGeometry();
+          if (mutableGeom) {
+            mutableGeom->setDefaultColor(node.color);
+            geom = mutableGeom;
+          }
+        }
+        smartCacheInsert(node, geom);
       }
     } else {
       geom = smartCacheGet(node, state.preferNef());

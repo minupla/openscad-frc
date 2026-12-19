@@ -263,6 +263,8 @@ public slots:
 
 private slots:
   void on_fileActionOpen_triggered();
+  void on_fileActionExportStudioRender_triggered();
+  void on_fileActionSaveQAScreenshot_triggered();
   void on_fileActionNewWindow_triggered();
   void on_fileActionOpenWindow_triggered();
   void actionOpenRecent();

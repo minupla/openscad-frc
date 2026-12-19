@@ -23,16 +23,201 @@
  *  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  */
+#include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <ostream>
+#include <sstream>
+#include <string>
+#include <unordered_set>
+#include <vector>
 
 #include "geometry/Geometry.h"
 #include "geometry/PolySet.h"
 #include "geometry/Polygon2d.h"
 #include "geometry/linalg.h"
 #include "io/export.h"
+
+namespace {
+
+std::string formatDxfCoord(double v)
+{
+  if (!std::isfinite(v) || std::abs(v) < 1e-9) {
+    return "0.0";
+  }
+  std::ostringstream oss;
+  oss << std::fixed << std::setprecision(6) << v;
+  std::string s = oss.str();
+  const size_t dot = s.find('.');
+  if (dot != std::string::npos) {
+    while (s.size() > dot + 2 && s.back() == '0') {
+      s.pop_back();
+    }
+  }
+  if (s == "-0.0") s = "0.0";
+  return s;
+}
+
+void writeDxfLayeredHeaderAndTables(std::ostream& output, double xMin, double yMin, double xMax,
+                                    double yMax, const std::vector<DxfLayer>& uniqueLayers,
+                                    bool unitsInches)
+{
+  output << "999\n"
+         << "DXF from OpenSCAD\n";
+
+  // SECTION 1: HEADER
+  output << "  0\nSECTION\n"
+         << "  2\nHEADER\n"
+         << "  9\n$ACADVER\n"
+         << "  1\nAC1006\n"
+         << "  9\n$INSBASE\n"
+         << " 10\n0.0\n"
+         << " 20\n0.0\n"
+         << " 30\n0.0\n"
+         << "  9\n$INSUNITS\n"
+         << " 70\n"
+         << (unitsInches ? 1 : 4) << "\n"
+         << "  9\n$EXTMIN\n"
+         << " 10\n"
+         << formatDxfCoord(xMin) << "\n"
+         << " 20\n"
+         << formatDxfCoord(yMin) << "\n"
+         << "  9\n$EXTMAX\n"
+         << " 10\n"
+         << formatDxfCoord(xMax) << "\n"
+         << " 20\n"
+         << formatDxfCoord(yMax) << "\n"
+         << "  9\n$LINMIN\n"
+         << " 10\n"
+         << formatDxfCoord(xMin) << "\n"
+         << " 20\n"
+         << formatDxfCoord(yMin) << "\n"
+         << "  9\n$LINMAX\n"
+         << " 10\n"
+         << formatDxfCoord(xMax) << "\n"
+         << " 20\n"
+         << formatDxfCoord(yMax) << "\n"
+         << "  0\nENDSEC\n";
+
+  // SECTION 2: TABLES
+  output << "  0\nSECTION\n"
+         << "  2\nTABLES\n";
+
+  output << "  0\nTABLE\n"
+         << "  2\nLTYPE\n"
+         << " 70\n1\n"
+         << "  0\nLTYPE\n"
+         << "  2\nCONTINUOUS\n"
+         << " 70\n64\n"
+         << "  3\nSolid line\n"
+         << " 72\n65\n"
+         << " 73\n0\n"
+         << " 40\n0.000000\n"
+         << "  0\nENDTAB\n";
+
+  bool hasZeroLayer = false;
+  for (const auto& l : uniqueLayers) {
+    if (l.name == "0") {
+      hasZeroLayer = true;
+      break;
+    }
+  }
+  const size_t totalLayers = uniqueLayers.size() + (hasZeroLayer ? 0 : 1);
+
+  output << "  0\nTABLE\n"
+         << "  2\nLAYER\n"
+         << " 70\n"
+         << totalLayers << "\n";
+
+  if (!hasZeroLayer) {
+    output << "  0\nLAYER\n"
+           << "  2\n0\n"
+           << " 70\n64\n"
+           << " 62\n7\n"
+           << "  6\nCONTINUOUS\n";
+  }
+
+  for (const auto& l : uniqueLayers) {
+    output << "  0\nLAYER\n"
+           << "  2\n"
+           << l.name << "\n"
+           << " 70\n64\n"
+           << " 62\n"
+           << l.aci_color << "\n"
+           << "  6\nCONTINUOUS\n";
+  }
+
+  output << "  0\nENDTAB\n";
+
+  output << "  0\nTABLE\n"
+         << "  2\nSTYLE\n"
+         << " 70\n0\n"
+         << "  0\nENDTAB\n";
+
+  output << "  0\nENDSEC\n";
+
+  // SECTION 3: BLOCKS
+  output << "  0\nSECTION\n"
+         << "  2\nBLOCKS\n"
+         << "  0\nENDSEC\n";
+}
+
+void writeDxfOutlineEntity(std::ostream& output, const Outline2d& o, const std::string& layerName)
+{
+  switch (o.vertices.size()) {
+  case 0: break;
+  case 1: {
+    const Vector2d& p = o.vertices[0];
+    output << "  0\nPOINT\n"
+           << "100\nAcDbEntity\n"
+           << "  8\n"
+           << layerName << "\n"
+           << "100\nAcDbPoint\n"
+           << " 10\n"
+           << formatDxfCoord(p[0]) << "\n"
+           << " 20\n"
+           << formatDxfCoord(p[1]) << "\n";
+  } break;
+  case 2: {
+    const Vector2d& p1 = o.vertices[0];
+    const Vector2d& p2 = o.vertices[1];
+    output << "  0\nLINE\n"
+           << "100\nAcDbEntity\n"
+           << "  8\n"
+           << layerName << "\n"
+           << "100\nAcDbLine\n"
+           << " 10\n"
+           << formatDxfCoord(p1[0]) << "\n"
+           << " 20\n"
+           << formatDxfCoord(p1[1]) << "\n"
+           << " 11\n"
+           << formatDxfCoord(p2[0]) << "\n"
+           << " 21\n"
+           << formatDxfCoord(p2[1]) << "\n";
+  } break;
+  default:
+    output << "  0\nLWPOLYLINE\n"
+           << "100\nAcDbEntity\n"
+           << "  8\n"
+           << layerName << "\n"
+           << "100\nAcDbPolyline\n"
+           << " 90\n"
+           << o.vertices.size() << "\n"
+           << " 70\n1\n";
+    for (const auto& p : o.vertices) {
+      output << " 10\n"
+             << formatDxfCoord(p[0]) << "\n"
+             << " 20\n"
+             << formatDxfCoord(p[1]) << "\n";
+    }
+    break;
+  }
+}
+
+}  // namespace
 
 /*!
     Saves the current Polygon2d as DXF to the given absolute filename.
@@ -312,4 +497,58 @@ void export_dxf(const std::shared_ptr<const Geometry>& geom, std::ostream& outpu
   } else {  // NOLINT(bugprone-branch-clone)
     assert(false && "Export as DXF for this geometry type is not supported");
   }
+}
+
+void export_dxf_layered(const std::vector<DxfLayer>& layers, std::ostream& output, bool units_inches)
+{
+  double xMin = std::numeric_limits<double>::max();
+  double yMin = std::numeric_limits<double>::max();
+  double xMax = std::numeric_limits<double>::lowest();
+  double yMax = std::numeric_limits<double>::lowest();
+  bool hasVertex = false;
+
+  std::vector<DxfLayer> uniqueLayers;
+  std::unordered_set<std::string> seenLayerNames;
+
+  for (const auto& layer : layers) {
+    const bool hasOutlines = !layer.geometry.outlines().empty();
+    if (!hasOutlines) continue;
+
+    const std::string lname = layer.name.empty() ? "0" : layer.name;
+    if (seenLayerNames.insert(lname).second) {
+      DxfLayer meta;
+      meta.name = lname;
+      meta.aci_color = layer.aci_color;
+      uniqueLayers.push_back(std::move(meta));
+    }
+
+    for (const auto& o : layer.geometry.outlines()) {
+      for (const auto& p : o.vertices) {
+        hasVertex = true;
+        xMin = std::min(xMin, p[0]);
+        xMax = std::max(xMax, p[0]);
+        yMin = std::min(yMin, p[1]);
+        yMax = std::max(yMax, p[1]);
+      }
+    }
+  }
+
+  if (!hasVertex) {
+    xMin = yMin = xMax = yMax = 0.0;
+  }
+
+  writeDxfLayeredHeaderAndTables(output, xMin, yMin, xMax, yMax, uniqueLayers, units_inches);
+
+  output << "  0\nSECTION\n"
+         << "  2\nENTITIES\n";
+
+  for (const auto& layer : layers) {
+    const std::string lname = layer.name.empty() ? "0" : layer.name;
+    for (const auto& o : layer.geometry.outlines()) {
+      writeDxfOutlineEntity(output, o, lname);
+    }
+  }
+
+  output << "  0\nENDSEC\n"
+         << "  0\nEOF\n";
 }
