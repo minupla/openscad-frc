@@ -159,8 +159,8 @@ void main(void) {
     float wx = sin(vObjPos.x * 2.4 + vObjPos.z * 0.4);
     float wy = sin(vObjPos.y * 2.4 + vObjPos.z * 0.4);
     float weave = wx * wy;
-    albedoLin *= (0.90 + 0.14 * weave);
-    bumpDelta = normalize(vec3(cos(vObjPos.x * 2.4), cos(vObjPos.y * 2.4), 0.0)) * 0.04;
+    albedoLin *= 0.68 * (0.94 + 0.08 * weave);
+    bumpDelta = normalize(vec3(cos(vObjPos.x * 2.4), cos(vObjPos.y * 2.4), 0.0)) * 0.025;
   } else if (isMetalGray) {
     float brush = sin(vObjPos.x * 1.45 + vObjPos.y * 0.25) * 0.5 +
                   sin(vObjPos.z * 1.15 - vObjPos.x * 0.35) * 0.5;
@@ -288,11 +288,14 @@ void main(void) {
     }
   } else {
     float diffuseScale = isGlass ? 0.20 : (1.0 - metallic * 0.84);
+    float nDotKeyDiff = isFabricRed ? (ndotlKey * shadowFactor) : nDotKeyWrap;
+    float nDotFillDiff = isFabricRed ? (ndotlFill * 0.55) : nDotFillWrap;
+    vec3 effAmbient = isFabricRed ? (ambient * 0.62) : ambient;
     vec3 diffuse = (isGlass ? glassTint : albedoLin) * diffuseScale *
-                   (ambient + keyCol * nDotKeyWrap + fillCol * nDotFillWrap + rimCol * ndotlRim * 0.18);
+                   (effAmbient + keyCol * nDotKeyDiff + fillCol * nDotFillDiff + rimCol * ndotlRim * 0.18);
     if (isFabricRed) {
       // Subtle Cordura microfiber edge sheen (linear space)
-      diffuse += vec3(0.45, 0.03, 0.04) * pow(1.0 - ndotvClamped, 3.0) * 0.22;
+      diffuse += vec3(0.35, 0.02, 0.03) * pow(1.0 - ndotvClamped, 3.5) * 0.035;
     }
     vec3 envSpec = envSoftbox * fresnel * (isGlass ? 0.85 : mix(0.06, 0.55, metallic));
     vec3 edgeCatch = vec3(0.0);

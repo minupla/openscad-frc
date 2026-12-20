@@ -420,38 +420,6 @@ def _parse_3mf_groups(mesh_3mf: Path) -> tuple[dict[str, tuple[list[tuple[float,
     return result, tuple(vmin.tolist()), tuple(vmax.tolist())
 
 
-def _compute_crease_normals(verts: Any, faces: Any, crease_deg: float = 35.0) -> Any:
-    """Fast vectorized crease-angle split corner normals (smooth curved drums, crisp CNC plates)."""
-    import numpy as np
-
-    n_verts = len(verts)
-    n_faces = len(faces)
-    v0 = verts[faces[:, 0]].astype(np.float64)
-    v1 = verts[faces[:, 1]].astype(np.float64)
-    v2 = verts[faces[:, 2]].astype(np.float64)
-    fn_raw = np.cross(v1 - v0, v2 - v0)
-    flens = np.linalg.norm(fn_raw, axis=1, keepdims=True)
-    fn = np.where(flens > 1e-12, fn_raw / np.maximum(flens, 1e-12), np.array([0.0, 0.0, 1.0]))
-
-    # Vertex-accumulated average normal (area-weighted via raw cross product)
-    vn = np.zeros((n_verts, 3), dtype=np.float64)
-    np.add.at(vn, faces[:, 0], fn_raw)
-    np.add.at(vn, faces[:, 1], fn_raw)
-    np.add.at(vn, faces[:, 2], fn_raw)
-    vlens = np.linalg.norm(vn, axis=1, keepdims=True)
-    vn = np.where(vlens > 1e-12, vn / np.maximum(vlens, 1e-12), np.array([0.0, 0.0, 1.0]))
-
-    cos_thresh = math.cos(math.radians(crease_deg))
-    corner_fn = np.repeat(fn, 3, axis=0)
-    corner_vn = vn[faces.ravel()]
-    dots = np.einsum("ij,ij->i", corner_fn, corner_vn)
-    use_smooth = dots >= cos_thresh
-    out_n = np.where(use_smooth[:, None], corner_vn, corner_fn)
-    nl = np.linalg.norm(out_n, axis=1, keepdims=True)
-    out_n = np.where(nl > 1e-12, out_n / np.maximum(nl, 1e-12), corner_fn)
-    return out_n.astype(np.float32)
-
-
 def _build_cycles_material(mat_key: str) -> Any:
     import bpy
 
@@ -511,26 +479,26 @@ def _build_cycles_material(mat_key: str) -> Any:
 
     # 2. 1000D Cordura bumper fabric (low-Z crimson)
     if is_cordura:
-        _set_input(bsdf, "Base Color", (lin_r * 0.60, lin_g * 0.28, lin_b * 0.28, 1.0))
+        _set_input(bsdf, "Base Color", (lin_r * 0.58, lin_g * 0.25, lin_b * 0.25, 1.0))
         _set_input(bsdf, "Metallic", 0.0)
-        _set_input(bsdf, "Roughness", 0.72)
-        _set_input(bsdf, "Sheen Weight", 0.18)
-        _set_input(bsdf, "Sheen Roughness", 0.55)
-        _set_input(bsdf, "Sheen Tint", (0.75, 0.06, 0.08, 1.0))
-        _set_input(bsdf, "Specular IOR Level", 0.25)
+        _set_input(bsdf, "Roughness", 0.66)
+        _set_input(bsdf, "Sheen Weight", 0.05)
+        _set_input(bsdf, "Sheen Roughness", 0.50)
+        _set_input(bsdf, "Sheen Tint", (0.55, 0.04, 0.05, 1.0))
+        _set_input(bsdf, "Specular IOR Level", 0.22)
 
         wave_x = nt.nodes.new("ShaderNodeTexWave")
         wave_x.location = (-550, -120)
         wave_x.wave_type = "BANDS"
         wave_x.bands_direction = "X"
-        wave_x.inputs["Scale"].default_value = 260.0
-        wave_x.inputs["Distortion"].default_value = 0.8
+        wave_x.inputs["Scale"].default_value = 420.0
+        wave_x.inputs["Distortion"].default_value = 0.5
         wave_y = nt.nodes.new("ShaderNodeTexWave")
         wave_y.location = (-550, -320)
         wave_y.wave_type = "BANDS"
         wave_y.bands_direction = "Z"
-        wave_y.inputs["Scale"].default_value = 260.0
-        wave_y.inputs["Distortion"].default_value = 0.8
+        wave_y.inputs["Scale"].default_value = 420.0
+        wave_y.inputs["Distortion"].default_value = 0.5
         nt.links.new(tex_coord.outputs["Object"], wave_x.inputs["Vector"])
         nt.links.new(tex_coord.outputs["Object"], wave_y.inputs["Vector"])
 
@@ -542,14 +510,14 @@ def _build_cycles_material(mat_key: str) -> Any:
 
         bump = nt.nodes.new("ShaderNodeBump")
         bump.location = (-120, -200)
-        bump.inputs["Strength"].default_value = 0.14
-        bump.inputs["Distance"].default_value = 0.0005
+        bump.inputs["Strength"].default_value = 0.09
+        bump.inputs["Distance"].default_value = 0.00035
         nt.links.new(mix_w.outputs["Value"], bump.inputs["Height"])
 
         bev = nt.nodes.new("ShaderNodeBevel")
         bev.location = (-320, -400)
-        bev.samples = 3
-        bev.inputs["Radius"].default_value = 0.0018
+        bev.samples = 4
+        bev.inputs["Radius"].default_value = 0.0006
         nt.links.new(bev.outputs["Normal"], bump.inputs["Normal"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
         return mat
@@ -787,14 +755,14 @@ def _setup_studio_stage(
     # 4 physical rectangular studio area softboxes (invisible to camera rays)
     center_tgt = Vector((cx, cy, z_min + 0.38 * (vmax[2] - z_min)))
     light_specs = [
-        ("KeySoftbox", (cx + span * 1.45, cy - span * 1.65, z_min + span * 1.65), (3.2, 2.1), 68.0 * (span ** 2), (1.00, 0.96, 0.90)),
-        ("FillStrip", (cx - span * 1.95, cy - span * 0.90, z_min + span * 1.05), (1.8, 3.4), 28.0 * (span ** 2), (0.76, 0.87, 1.00)),
-        ("RimKicker", (cx - span * 0.55, cy + span * 1.85, z_min + span * 1.45), (3.6, 1.1), 58.0 * (span ** 2), (0.94, 0.97, 1.00)),
-        ("GalleryWash", (cx + span * 0.35, cy - span * 1.35, z_min + span * 2.25), (3.0, 2.2), 24.0 * (span ** 2), (0.98, 0.98, 1.00)),
+        ("KeySoftbox", (cx + span * 1.90, cy - span * 0.85, z_min + span * 1.85), (2.4, 1.7), 72.0 * (span ** 2), (1.00, 0.96, 0.91)),
+        ("FillStrip", (cx - span * 1.95, cy - span * 1.15, z_min + span * 0.95), (1.6, 2.8), 20.0 * (span ** 2), (0.76, 0.87, 1.00)),
+        ("RimKicker", (cx - span * 0.65, cy + span * 1.90, z_min + span * 1.50), (3.2, 1.0), 56.0 * (span ** 2), (0.94, 0.97, 1.00)),
+        ("GalleryWash", (cx + span * 0.25, cy - span * 1.10, z_min + span * 2.35), (2.4, 1.8), 15.0 * (span ** 2), (0.98, 0.98, 1.00)),
     ]
     if backdrop == "cinema_light" or backdrop == "transparent":
-        light_specs[0] = ("KeySoftbox", light_specs[0][1], light_specs[0][2], light_specs[0][3] * 1.18, light_specs[0][4])
-        light_specs[1] = ("FillStrip", light_specs[1][1], light_specs[1][2], light_specs[1][3] * 1.35, light_specs[1][4])
+        light_specs[0] = ("KeySoftbox", light_specs[0][1], light_specs[0][2], light_specs[0][3] * 1.16, light_specs[0][4])
+        light_specs[1] = ("FillStrip", light_specs[1][1], light_specs[1][2], light_specs[1][3] * 1.22, light_specs[1][4])
 
     for name, loc, (sx, sy), energy, col in light_specs:
         ldata = bpy.data.lights.new(name=name, type="AREA")
@@ -879,20 +847,21 @@ def _run_blender_worker(job_path: Path) -> int:
         mesh.from_pydata(verts.tolist(), [], faces.tolist())
         mesh.update()
 
-        try:
-            corner_n = _compute_crease_normals(verts, faces, 35.0)
-            mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
-            mesh.normals_split_custom_set(corner_n.tolist())
-        except Exception:
-            try:
-                mesh.normals_split_custom_set_from_vertices([(0, 0, 1)] * len(verts))
-            except Exception:
-                pass
+        mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+        if hasattr(mesh, "set_sharp_from_angle"):
+            mesh.set_sharp_from_angle(angle=math.radians(30.0))
 
         mat = _build_cycles_material(mat_key)
         mesh.materials.append(mat)
         obj = bpy.data.objects.new(f"obj_{mat_key}", mesh)
         scene.collection.objects.link(obj)
+        try:
+            wn = obj.modifiers.new(name="WeightedNormal", type="WEIGHTED_NORMAL")
+            wn.mode = "FACE_AREA"
+            wn.weight = 100
+            wn.keep_sharp = True
+        except Exception:
+            pass
 
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_depth = "8"
