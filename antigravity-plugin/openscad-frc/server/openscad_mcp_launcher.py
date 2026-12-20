@@ -606,6 +606,23 @@ class Multiplexer:
                 },
             },
             {
+                "name": "render_cinema",
+                "description": "Path-trace photorealistic cinema renders of a .scad assembly via headless Blender Cycles (RTX OptiX GPU) with true IOR 1.586 Lexan refraction, Volume Absorption, CAD bevel highlights, 1000D Cordura bumper weave, satin Winner Banner cloth, and AgX color.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["scad", "views"],
+                    "properties": {
+                        "scad": {"type": "string", "description": "Path to .scad file"},
+                        "views": {
+                            "type": "array",
+                            "items": {"type": "object"},
+                            "description": "List of view objects: {output, width, height, samples, backdrop (cinema_dark|cinema_light|transparent), camera, fov, fstop, projection (p|o), floor_shadow, crop_alpha}",
+                        },
+                        "params": {"type": "object", "description": "Optional variable overrides"},
+                    },
+                },
+            },
+            {
                 "name": "gui_get_session",
                 "description": "Inspect the live OpenSCAD desktop GUI session (active file, errors/warnings, camera, $t).",
                 "inputSchema": {"type": "object", "properties": {}},
@@ -1053,6 +1070,22 @@ class Multiplexer:
                         compute_geometry=bool(targs.get("compute_geometry", True)),
                     )
                     return {"jsonrpc": "2.0", "id": rid, "result": _json_result(payload, not payload.get("ok", False))}
+
+            if tname == "render_cinema":
+                cinema_mod_path = Path(__file__).resolve().parent / "cinema_cycles_renderer.py"
+                if not cinema_mod_path.is_file():
+                    return {"jsonrpc": "2.0", "id": rid, "result": _json_result({"ok": False, "error": "cinema_cycles_renderer.py missing"}, True)}
+                import importlib.util as _ilu
+                _spec = _ilu.spec_from_file_location("cinema_cycles_renderer", str(cinema_mod_path))
+                assert _spec and _spec.loader
+                _mod = _ilu.module_from_spec(_spec)
+                _spec.loader.exec_module(_mod)
+                payload = _mod.render_cinema(
+                    scad_path=str(targs.get("scad", "")),
+                    views=list(targs.get("views") or []),
+                    params=targs.get("params") or None,
+                )
+                return {"jsonrpc": "2.0", "id": rid, "result": _json_result(payload, not payload.get("ok", False))}
 
             gui_tool_map = {
                 "gui_get_session": "get_gui_session",

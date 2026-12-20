@@ -84,6 +84,7 @@ part("intake") {
 11. **`export_cnc_plates`** — auto-oriented layered DXFs (`OUTLINE`, `THROUGH_HOLES`, `POCKET_<depth>`, `BACK_POCKET_<depth>`), kerf compensation, corner reliefs, and SVG previews.
 12. **`inspect_cad_file`** — inspects `.step`/`.stp` (and optional external CAD formats when a bridge module is installed).
 13. **`convert_cad_to_scad`** — creates `.scad` wrappers for `.step`/`.stp` (and delegates external CAD formats to `server/external_cad_bridge.py` when installed).
+14. **`render_cinema`** — path-traces photorealistic cinema renders via headless Blender Cycles (RTX OptiX GPU) with true `IOR 1.586` Lexan refraction + `Volume Absorption`, automatic CAD edge bevels, 1000D Cordura bumper weave, satin nylon banner fabric, and AgX tone mapping.
 
 ## Bundled FRC COTS Library (`libraries/frc/`)
 
