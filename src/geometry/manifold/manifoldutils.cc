@@ -411,6 +411,8 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
     std::vector<RepairTri> global_tris;
     bool orientation_locked = false;
     bool has_interior_verts = false;
+    double comp_area = 0.0;
+    double single_cap_area = 0.0;
   };
   struct OpenLoopData {
     size_t comp_idx = 0;
@@ -421,6 +423,7 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
     Vector3d canon_n = Vector3d(0.0, 0.0, 1.0);
     double canon_d = 0.0;
     double loop_diag = 0.0;
+    double loop_area = 0.0;
   };
   std::vector<OpenCompData> openComps;
   std::vector<OpenLoopData> openLoops;
@@ -600,6 +603,7 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
     }
     OpenCompData oc;
     oc.has_interior_verts = (compVertIds.size() > boundaryVerts.size());
+    oc.comp_area = compArea;
     oc.global_tris.reserve(bfsQueue.size());
     for (uint32_t ti : bfsQueue) oc.global_tris.push_back(tris[ti]);
     openComps.push_back(std::move(oc));
@@ -662,6 +666,7 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
       old.canon_n = canonN;
       old.canon_d = canonD;
       old.loop_diag = loopDiag;
+      old.loop_area = 0.5 * ln;
       openLoops.push_back(std::move(old));
     }
   }
@@ -744,6 +749,12 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
           onlyOl.consumed = true;
           continue;
         }
+        auto& oc = openComps[onlyOl.comp_idx];
+        if (oc.comp_area > 0.0 && oc.single_cap_area + onlyOl.loop_area > 0.05 * oc.comp_area) {
+          onlyOl.consumed = true;
+          continue;
+        }
+        oc.single_cap_area += onlyOl.loop_area;
       }
       Vector3d u, v;
       makePlaneBasis(pg.n, u, v);
@@ -870,6 +881,11 @@ std::shared_ptr<ManifoldGeometry> tryRepairPolySetForManifoldWithTol(const PolyS
     // Fallback handling for any non-planar or unconsumed remaining loops
     for (auto& ol : openLoops) {
       if (ol.consumed) continue;
+      auto& oc = openComps[ol.comp_idx];
+      if (oc.comp_area > 0.0 && oc.single_cap_area + ol.loop_area > 0.05 * oc.comp_area) {
+        continue;
+      }
+      oc.single_cap_area += ol.loop_area;
       const auto& loop = ol.verts;
       const size_t k = loop.size();
       if (k == 3) {
