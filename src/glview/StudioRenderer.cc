@@ -161,18 +161,40 @@ void main(void) {
   float fresnel = fresnelBase + (1.0 - fresnelBase) * pow(1.0 - ndotv, 4.0);
   float edgeRim = pow(1.0 - ndotv, 3.0);
   vec3 glassTint = isClearGlass ? mix(albedo, vec3(0.84, 0.93, 0.99), 0.55) : albedo;
-  float diffuseGain = isGlass ? (isClearGlass ? 0.08 : 0.22) : 1.0;
-  vec3 diffuse = (isGlass ? glassTint : albedo) * diffuseGain * (ambient + keyCol * nDotKey + fillCol * nDotFill + rimCol * nDotRim * 0.25);
-  vec3 specTint = mix(vec3(1.0), albedo, metallic * 0.65);
-  vec3 spec = specTint * (keyCol * specKey * (isGlass ? 1.15 : 0.70) + fillCol * specFill * (isGlass ? 0.45 : 0.28) + rimCol * specRim * (isGlass ? 0.95 : 0.65));
-  spec += envSpec * fresnel * (isGlass ? 0.90 : mix(0.08, 0.35, metallic));
-  if (isClearGlass) spec += vec3(0.76, 0.90, 1.00) * edgeRim * 0.22;
-  vec3 lit = acesToneMap((diffuse + spec) * 1.04);
-  float faceWeight = gl_FrontFacing ? 1.0 : 0.28;
-  float baseGlassAlpha = isClearGlass ? min(alpha * 0.22, 0.08) : (alpha * 0.45);
-  float glassAlpha = clamp((baseGlassAlpha + fresnel * 0.34 + specKey * 0.45 + specRim * 0.20) * faceWeight, 0.015, 0.62);
-  float outAlpha = isGlass ? glassAlpha : alpha;
-  outAlpha *= u_opacity_scale;
+  vec3 lit;
+  float outAlpha;
+  if (isClearGlass) {
+    float rimPow = pow(1.0 - ndotv, 3.2);
+    vec3 sheenRad = glassTint * (0.012 + 0.010 * nDotKey);
+    vec3 rimColGlass = mix(vec3(0.48, 0.74, 0.96), vec3(0.86, 0.95, 1.00), reflBand);
+    vec3 rimRad = rimColGlass * (0.010 + 0.34 * rimPow);
+    vec3 specRad = keyCol * specKey * 1.25 + fillCol * specFill * 0.45 + rimCol * specRim * 1.00;
+    vec3 totalRad = sheenRad + rimRad + specRad;
+
+    float baseA = min(alpha * 0.14, 0.022);
+    float specPeak = max(specRad.r, max(specRad.g, specRad.b));
+    float rawAlpha = baseA + 0.30 * rimPow + 0.75 * clamp(specPeak, 0.0, 1.0);
+    float faceWeight = gl_FrontFacing ? 1.0 : 0.25;
+    outAlpha = clamp(rawAlpha * faceWeight, 0.012, 0.65) * u_opacity_scale;
+
+    vec3 unpremult = totalRad / max(rawAlpha, 0.012);
+    lit = clamp(acesToneMap(unpremult * 1.05), 0.0, 1.0);
+  } else {
+    float diffuseGain = isGlass ? 0.22 : 1.0;
+    vec3 diffuse = (isGlass ? glassTint : albedo) * diffuseGain *
+                   (ambient + keyCol * nDotKey + fillCol * nDotFill + rimCol * nDotRim * 0.25);
+    vec3 specTint = mix(vec3(1.0), albedo, metallic * 0.65);
+    vec3 spec = specTint * (keyCol * specKey * (isGlass ? 1.15 : 0.70) +
+                            fillCol * specFill * (isGlass ? 0.45 : 0.28) +
+                            rimCol * specRim * (isGlass ? 0.95 : 0.65));
+    spec += envSpec * fresnel * (isGlass ? 0.90 : mix(0.08, 0.35, metallic));
+
+    lit = acesToneMap((diffuse + spec) * 1.04);
+    float faceWeight = gl_FrontFacing ? 1.0 : 0.28;
+    float glassAlpha = clamp((alpha * 0.45 + fresnel * 0.34 + specKey * 0.45 + specRim * 0.20) * faceWeight,
+                             0.015, 0.62);
+    outAlpha = (isGlass ? glassAlpha : alpha) * u_opacity_scale;
+  }
   if (show_edges) {
     vec3 edgeCol = mix(lit, vec3(0.95), 0.35);
     lit = mix(edgeCol, lit, edgeFactor());
