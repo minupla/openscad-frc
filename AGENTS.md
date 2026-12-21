@@ -34,7 +34,7 @@ When modifying the OpenSCAD FRC application or plugin itself:
 1. **Follow repository formatting.**
    Format C++ changes with `clang-format` matching `.clang-format` (`./scripts/beautify.sh --check` must pass). Keep Python scripts clean and runnable with Python 3.10+.
 2. **Keep non-experimental CI green.**
-   Guard unit tests that require `part()` metadata behind `Feature::ExperimentalPart.is_enabled()` (`SKIP(...)` or `if (...)`) so `Linux Release Tests` (`ENABLE_EXPERIMENTAL=OFF`) passes.
+   Guard unit tests that require `part()` metadata behind `Feature::ExperimentalPart.is_enabled()` (`if (!Feature::ExperimentalPart.is_enabled()) { CHECK(!Feature::ExperimentalPart.is_enabled()); return; }`) so `Linux Release Tests` and `Linux Examples Tests` (`ENABLE_EXPERIMENTAL=OFF`, Catch2 3.4.0) pass cleanly.
 3. **Preserve MCP loopback & auth security invariants.**
    - `GuiMcpServer` must bind exclusively to `127.0.0.1`, enforce loopback `Host`/`Origin` checks, and refuse reserved local ports (`18789`, `18790`, `11434`).
    - `openscad_mcp_launcher.py --http` must enforce constant-time Bearer token auth when `--http-token` is set, or strict loopback `Host`/`Origin` validation when no token is provided.

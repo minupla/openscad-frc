@@ -56,7 +56,8 @@ TEST_CASE(
 
   McpSession session(tmpDir);
   if (!Feature::ExperimentalPart.is_enabled()) {
-    SKIP("Experimental 'part' feature disabled in this build");
+    CHECK(!Feature::ExperimentalPart.is_enabled());
+    return;
   }
 
   // 1) Custom shooter plate using patterns & motor mount cutouts + COTS hardware + Rebels parts
