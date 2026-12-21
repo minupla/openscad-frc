@@ -30,6 +30,7 @@ REQUIRED_PLUGIN_FILES = [
     "mcp_config.json",
     "rules/AGENTS.md",
     "server/openscad_mcp_launcher.py",
+    "server/cinema_cycles_renderer.py",
     "skills/openscad-frc/SKILL.md",
 ]
 

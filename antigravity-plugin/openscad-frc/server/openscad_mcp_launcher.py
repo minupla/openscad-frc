@@ -12,8 +12,11 @@ Wraps the headless `openscad --mcp` JSON-RPC stdio server and adds:
 
 from __future__ import annotations
 
+import argparse
 import base64
 from collections import OrderedDict
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 import os
@@ -34,6 +37,8 @@ VIEWER_MIME_TYPE = "text/html;profile=mcp-app"
 CHUNK_RAW_BYTES = 384 * 1024  # 384 KiB raw -> ~512 KiB base64 (< 1 MiB MCP limit)
 MAX_CACHED_SCENES = 8
 DEFAULT_GUI_MCP_PORT = 27183
+DEFAULT_HTTP_MCP_PORT = 27184
+RESERVED_LOCAL_PORTS = {18789, 18790, 11434}
 
 # Optional external CAD converter bridge installed separately in server/
 EXT_BRIDGE = None
@@ -607,7 +612,7 @@ class Multiplexer:
             },
             {
                 "name": "render_cinema",
-                "description": "Path-trace photorealistic cinema renders of a .scad assembly via headless Blender Cycles (RTX OptiX GPU) with true IOR 1.586 Lexan refraction, Volume Absorption, CAD bevel highlights, 1000D Cordura bumper weave, satin Winner Banner cloth, and AgX color.",
+                "description": "Path-trace photorealistic cinema renders of a .scad assembly via headless Blender Cycles (RTX OptiX GPU) with true IOR 1.586 Lexan refraction, Volume Absorption, crevice AO, HDRI lighting, laminated decals, 1000D Cordura bumper weave, satin Winner Banner cloth, compositor post-processing, and AgX color.",
                 "inputSchema": {
                     "type": "object",
                     "required": ["scad", "views"],
@@ -615,10 +620,37 @@ class Multiplexer:
                         "scad": {"type": "string", "description": "Path to .scad file"},
                         "views": {
                             "type": "array",
-                            "items": {"type": "object"},
-                            "description": "List of view objects: {output, width, height, samples, backdrop (cinema_dark|cinema_light|transparent), camera, fov, fstop, projection (p|o), floor_shadow, crop_alpha}",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "output": {"type": "string"},
+                                    "width": {"type": "integer"},
+                                    "height": {"type": "integer"},
+                                    "samples": {"type": "integer"},
+                                    "backdrop": {"type": "string", "enum": ["cinema_dark", "cinema_light", "transparent"]},
+                                    "floor_style": {"type": "string", "enum": ["studio_concrete", "frc_carpet", "seamless"]},
+                                    "hdri_name": {"type": "string", "description": "Built-in Blender studiolight EXR name or absolute .exr/.hdr path"},
+                                    "hdri_rotation_deg": {"type": "number"},
+                                    "hdri_strength": {"type": "number"},
+                                    "postprocess": {"type": "boolean"},
+                                    "camera": {"type": "string"},
+                                    "fov": {"type": "number"},
+                                    "fstop": {"type": "number"},
+                                    "focus_point": {"description": "Optional [fx, fy, fz] mm focus point for DoF"},
+                                    "projection": {"type": "string", "enum": ["p", "o"]},
+                                    "floor_shadow": {"type": "boolean"},
+                                    "crop_alpha": {"type": "boolean"},
+                                    "decals": {"type": "array", "items": {"type": "object"}},
+                                },
+                            },
+                            "description": "List of view objects: {output, width, height, samples, backdrop (cinema_dark|cinema_light|transparent), floor_style (studio_concrete|frc_carpet|seamless), hdri_name, hdri_rotation_deg, hdri_strength, postprocess, camera, fov, fstop, focus_point, projection (p|o), floor_shadow, crop_alpha, decals}",
                         },
                         "params": {"type": "object", "description": "Optional variable overrides"},
+                        "decals": {
+                            "type": "array",
+                            "items": {"type": "object"},
+                            "description": "Optional default planar vinyl/printed decals applied to all views unless overridden per view: {image, name, origin, u_axis, v_axis, width_mm, height_mm, roughness, coat_weight, double_sided}",
+                        },
                     },
                 },
             },
@@ -1084,6 +1116,7 @@ class Multiplexer:
                     scad_path=str(targs.get("scad", "")),
                     views=list(targs.get("views") or []),
                     params=targs.get("params") or None,
+                    decals=targs.get("decals") or None,
                 )
                 return {"jsonrpc": "2.0", "id": rid, "result": _json_result(payload, not payload.get("ok", False))}
 
@@ -1119,7 +1152,193 @@ class Multiplexer:
                     pass
 
 
+def _is_loopback_host(host_header: str, port: int) -> bool:
+    h = host_header.strip().lower()
+    if not h:
+        return False
+    return h in {
+        "127.0.0.1",
+        "localhost",
+        "[::1]",
+        f"127.0.0.1:{port}",
+        f"localhost:{port}",
+        f"[::1]:{port}",
+    }
+
+
+def _is_loopback_origin(origin_header: str) -> bool:
+    orig = origin_header.strip().lower()
+    if not orig:
+        return True
+    return (
+        orig.startswith("http://127.0.0.1")
+        or orig.startswith("http://localhost")
+        or orig.startswith("http://[::1]")
+    )
+
+
+def run_http_server(mux: Multiplexer, port: int, token: str = "") -> int:
+    if port != 0 and port in RESERVED_LOCAL_PORTS:
+        sys.stderr.write(f"openscad_mcp_launcher error: refusing reserved local port {port}\n")
+        return 1
+
+    expected_token = token.strip()
+
+    class McpHttpHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            sys.stderr.write(f"[openscad_frc_mcp http] {format % args}\n")
+
+        def _send_json(self, code: int, body: dict[str, Any] | None, extra_headers: dict[str, str] | None = None) -> None:
+            raw = b"" if body is None else json.dumps(body).encode("utf-8")
+            self.send_response(code)
+            if body is not None:
+                self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            if extra_headers:
+                for k, v in extra_headers.items():
+                    self.send_header(k, v)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if raw:
+                self.wfile.write(raw)
+
+        def _cors_headers(self) -> dict[str, str]:
+            origin = self.headers.get("Origin", "").strip()
+            headers = {
+                "Access-Control-Allow-Methods": "POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Protocol-Version",
+            }
+            if origin and _is_loopback_origin(origin):
+                headers["Access-Control-Allow-Origin"] = origin
+            return headers
+
+        def _authorized(self) -> bool:
+            if expected_token:
+                auth = self.headers.get("Authorization", "")
+                if not auth.startswith("Bearer "):
+                    self._send_json(401, {"error": "Missing or invalid Bearer token"})
+                    return False
+                supplied = auth[7:].strip()
+                if not hmac.compare_digest(supplied, expected_token):
+                    self._send_json(403, {"error": "Invalid Bearer token"})
+                    return False
+                return True
+
+            host = self.headers.get("Host", "")
+            origin = self.headers.get("Origin", "")
+            bound_port = int(self.server.server_address[1])
+            if not _is_loopback_host(host, bound_port) or not _is_loopback_origin(origin):
+                self._send_json(403, {"error": "Forbidden Host or Origin (loopback only)"})
+                return False
+            return True
+
+        def _clean_path(self) -> str:
+            return self.path.split("?", 1)[0]
+
+        def do_OPTIONS(self) -> None:
+            if self._clean_path() != "/mcp":
+                self._send_json(404, {"error": "Not found"})
+                return
+            if not expected_token:
+                origin = self.headers.get("Origin", "")
+                host = self.headers.get("Host", "")
+                bound_port = int(self.server.server_address[1])
+                if not _is_loopback_host(host, bound_port) or not _is_loopback_origin(origin):
+                    self._send_json(403, {"error": "Forbidden Host or Origin (loopback only)"})
+                    return
+            self._send_json(204, None, self._cors_headers())
+
+        def do_GET(self) -> None:
+            p = self._clean_path()
+            if p == "/health":
+                if not expected_token:
+                    host = self.headers.get("Host", "")
+                    origin = self.headers.get("Origin", "")
+                    bound_port = int(self.server.server_address[1])
+                    if not _is_loopback_host(host, bound_port) or not _is_loopback_origin(origin):
+                        self._send_json(403, {"error": "Forbidden Host or Origin (loopback only)"})
+                        return
+                bound_port = int(self.server.server_address[1])
+                self._send_json(200, {
+                    "ok": True,
+                    "server": "openscad_frc_mcp",
+                    "port": bound_port,
+                    "auth_required": bool(expected_token),
+                })
+                return
+            if p == "/mcp":
+                if not self._authorized():
+                    return
+                self._send_json(
+                    405,
+                    {"error": "SSE stream not supported; use POST /mcp"},
+                    {"Allow": "POST, OPTIONS", **self._cors_headers()},
+                )
+                return
+            self._send_json(404, {"error": "Not found"})
+
+        def do_POST(self) -> None:
+            if self._clean_path() != "/mcp":
+                self._send_json(404, {"error": "Not found"})
+                return
+            if not self._authorized():
+                return
+            try:
+                content_len = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json(400, {"error": "Invalid Content-Length"})
+                return
+            if content_len < 0 or content_len > 16 * 1024 * 1024:
+                self._send_json(413, {"error": "Request exceeds 16 MiB limit"})
+                return
+            raw_body = self.rfile.read(content_len)
+            try:
+                req = json.loads(raw_body.decode("utf-8"))
+            except Exception as exc:
+                self._send_json(400, {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": f"Parse error: {exc}"},
+                }, self._cors_headers())
+                return
+            try:
+                resp = mux.handle_request(req)
+            except Exception as exc:
+                resp = {
+                    "jsonrpc": "2.0",
+                    "id": req.get("id") if isinstance(req, dict) else None,
+                    "error": {"code": -32603, "message": str(exc)},
+                }
+            if resp is None:
+                self._send_json(202, None, self._cors_headers())
+                return
+            self._send_json(200, resp, self._cors_headers())
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), McpHttpHandler)
+    actual_port = int(httpd.server_address[1])
+    mode_note = "Bearer token auth enabled" if expected_token else "loopback-only Host/Origin"
+    sys.stderr.write(
+        f"openscad_frc_mcp HTTP listening on http://127.0.0.1:{actual_port}/mcp ({mode_note})\n"
+    )
+    sys.stderr.flush()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--http", action="store_true")
+    parser.add_argument("--http-port", "--port", dest="http_port", type=int, default=DEFAULT_HTTP_MCP_PORT)
+    parser.add_argument("--http-token", default="")
+    ns, forwarded_args = parser.parse_known_args(sys.argv[1:])
+
     try:
         binary = find_openscad_binary()
     except FileNotFoundError as exc:
@@ -1140,8 +1359,10 @@ def main() -> int:
             _prepend_path(env, msys_bin)
         _prepend_path(env, str(bin_dir))
 
-    mux = Multiplexer([binary, "--mcp", *sys.argv[1:]], env)
+    mux = Multiplexer([binary, "--mcp", *forwarded_args], env)
     try:
+        if ns.http:
+            return run_http_server(mux, ns.http_port, ns.http_token)
         for line in sys.stdin:
             line = line.strip()
             if not line:

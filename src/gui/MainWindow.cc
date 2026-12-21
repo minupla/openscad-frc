@@ -49,11 +49,15 @@
 #include <QHBoxLayout>
 #include "glview/StudioRenderer.h"
 #include "json/json.hpp"
+#include <QDesktopServices>
+#include <QDir>
+#include <QDoubleSpinBox>
 #include <QIcon>
 #include <QImage>
 #include <QImageWriter>
 #include <QKeySequence>
 #include <QLabel>
+#include <QLineEdit>
 #include <QList>
 #include <QMenu>
 #include <QMenuBar>
@@ -64,11 +68,13 @@
 #include <QPoint>
 #include <QProcess>
 #include <QProgressDialog>
+#include <QPushButton>
 #include <QScreen>
 #include <QSettings>  //Include QSettings for direct operations on settings arrays
 #include <QSignalBlocker>
 #include <QSignalMapper>
 #include <QSoundEffect>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStringList>
@@ -154,6 +160,8 @@
 #include "gui/TabManager.h"
 #include "gui/UIUtils.h"
 #include "gui/ai/GuiMcpServer.h"
+#include "gui/ai/McpConfigGenerator.h"
+#include "gui/ai/McpSetupDialog.h"
 #include "gui/input/InputDriverEvent.h"
 #include "gui/input/InputDriverManager.h"
 #include "io/dxfdim.h"
@@ -332,6 +340,15 @@ MainWindow::MainWindow(const QStringList& filenames) : rubberBandManager(this)
     const int envPort = qEnvironmentVariableIntValue("OPENSCAD_GUI_MCP_PORT", &ok);
     if (ok && envPort > 0 && envPort <= 65535) {
       mcpPort = static_cast<uint16_t>(envPort);
+    }
+  }
+  if (mcpPort == 0) {
+    const QSettingsCached settings;
+    if (settings.value("mcp/autoStartLiveServer", false).toBool()) {
+      const unsigned int savedPort = settings.value("mcp/liveServerPort", GuiMcpServer::DEFAULT_PORT).toUInt();
+      if (savedPort > 0 && savedPort <= 65535) {
+        mcpPort = static_cast<uint16_t>(savedPort);
+      }
     }
   }
   if (mcpPort > 0) {
@@ -1418,6 +1435,296 @@ void MainWindow::on_fileActionExportStudioRender_triggered()
   } else {
     QMessageBox::warning(this, _("Studio Render Failed"), QString::fromStdString(err));
   }
+}
+
+void MainWindow::on_fileActionExportCinemaRender_triggered()
+{
+  const McpToolchainPaths tc = detectMcpToolchain();
+  if (tc.python_bin.empty() || tc.cinema_script.empty()) {
+    QMessageBox::warning(
+      this, _("Cinema Render (Blender Cycles)"),
+      QString(_("Could not locate Python or cinema_cycles_renderer.py.\n\n"
+                "Detected Python: %1\nDetected Cinema script: %2"))
+        .arg(tc.python_bin.empty() ? QString(_("(missing)")) : QString::fromStdString(tc.python_bin))
+        .arg(tc.cinema_script.empty() ? QString(_("(missing)"))
+                                      : QString::fromStdString(tc.cinema_script)));
+    return;
+  }
+
+  QSettingsCached settings;
+  const QString savedBlender = settings.value("cinema/blenderExe").toString().trimmed();
+  const QString initialBlender =
+    !savedBlender.isEmpty() ? savedBlender : QString::fromStdString(tc.blender_bin);
+
+  QDialog dlg(this);
+  dlg.setWindowTitle(_("Export Cinema Render (Blender Cycles)"));
+  auto *layout = new QFormLayout(&dlg);
+
+  auto *blenderRow = new QHBoxLayout();
+  auto *blenderEdit = new QLineEdit(initialBlender, &dlg);
+  blenderEdit->setPlaceholderText(_("Path to blender / blender.exe"));
+  blenderRow->addWidget(blenderEdit, 1);
+  auto *browseBtn = new QPushButton(_("Browse..."), &dlg);
+  connect(browseBtn, &QPushButton::clicked, &dlg, [&dlg, blenderEdit]() {
+    const QString picked =
+      QFileDialog::getOpenFileName(&dlg, _("Select Blender Executable"), blenderEdit->text());
+    if (!picked.isEmpty()) blenderEdit->setText(picked);
+  });
+  blenderRow->addWidget(browseBtn);
+  layout->addRow(_("Blender Executable:"), blenderRow);
+
+  auto *resCombo = new QComboBox(&dlg);
+  resCombo->addItem("1080p Full HD (1920 x 1080)", QSize(1920, 1080));
+  resCombo->addItem("1440p QHD (2560 x 1440)", QSize(2560, 1440));
+  resCombo->addItem("4K UHD (3840 x 2160)", QSize(3840, 2160));
+  resCombo->addItem("Square Promo (2048 x 2048)", QSize(2048, 2048));
+  layout->addRow(_("Resolution:"), resCombo);
+
+  auto *samplesSpin = new QSpinBox(&dlg);
+  samplesSpin->setRange(16, 2048);
+  samplesSpin->setSingleStep(16);
+  samplesSpin->setValue(192);
+  layout->addRow(_("Cycles Samples:"), samplesSpin);
+
+  auto *backdropCombo = new QComboBox(&dlg);
+  backdropCombo->addItem("Cinema Dark", QStringLiteral("cinema_dark"));
+  backdropCombo->addItem("Cinema Light", QStringLiteral("cinema_light"));
+  backdropCombo->addItem("Transparent Alpha PNG", QStringLiteral("transparent"));
+  layout->addRow(_("Backdrop:"), backdropCombo);
+
+  auto *floorCombo = new QComboBox(&dlg);
+  floorCombo->addItem("Studio Concrete", QStringLiteral("studio_concrete"));
+  floorCombo->addItem("FRC Field Carpet", QStringLiteral("frc_carpet"));
+  floorCombo->addItem("Seamless Sweep", QStringLiteral("seamless"));
+  layout->addRow(_("Floor Style:"), floorCombo);
+
+  auto *hdriCombo = new QComboBox(&dlg);
+  hdriCombo->setEditable(true);
+  hdriCombo->addItems({"studio.exr", "interior.exr", "city.exr", "forest.exr", "courtyard.exr",
+                       "night.exr", "sunrise.exr", "sunset.exr"});
+  layout->addRow(_("HDRI Environment:"), hdriCombo);
+
+  auto *hdriRotSpin = new QDoubleSpinBox(&dlg);
+  hdriRotSpin->setRange(-360.0, 360.0);
+  hdriRotSpin->setSingleStep(5.0);
+  hdriRotSpin->setValue(35.0);
+  hdriRotSpin->setSuffix(QStringLiteral(" deg"));
+  layout->addRow(_("HDRI Rotation:"), hdriRotSpin);
+
+  auto *shadowCheck = new QCheckBox(_("Soft Floor Contact Shadow"), &dlg);
+  shadowCheck->setChecked(true);
+  layout->addRow(QString(), shadowCheck);
+
+  auto *postCheck = new QCheckBox(_("Compositor Post-Processing (glare / color grade)"), &dlg);
+  postCheck->setChecked(true);
+  layout->addRow(QString(), postCheck);
+
+  auto *cropAlphaCheck = new QCheckBox(_("Auto-Crop Transparent Alpha"), &dlg);
+  cropAlphaCheck->setChecked(false);
+  cropAlphaCheck->setEnabled(false);
+  connect(backdropCombo, qOverload<int>(&QComboBox::currentIndexChanged), &dlg,
+          [backdropCombo, cropAlphaCheck]() {
+            const bool isTransp = backdropCombo->currentData().toString() == "transparent";
+            cropAlphaCheck->setEnabled(isTransp);
+            if (!isTransp) cropAlphaCheck->setChecked(false);
+          });
+  layout->addRow(QString(), cropAlphaCheck);
+
+  auto *dofRow = new QHBoxLayout();
+  auto *dofCheck = new QCheckBox(_("Enable Depth of Field (f-stop):"), &dlg);
+  dofCheck->setChecked(false);
+  auto *dofSpin = new QDoubleSpinBox(&dlg);
+  dofSpin->setRange(1.4, 16.0);
+  dofSpin->setSingleStep(0.2);
+  dofSpin->setValue(2.8);
+  dofSpin->setEnabled(false);
+  connect(dofCheck, &QCheckBox::toggled, dofSpin, &QDoubleSpinBox::setEnabled);
+  dofRow->addWidget(dofCheck);
+  dofRow->addWidget(dofSpin);
+  dofRow->addStretch();
+  layout->addRow(dofRow);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+  layout->addRow(buttons);
+
+  if (dlg.exec() != QDialog::Accepted) return;
+
+  const QString blenderExe = blenderEdit->text().trimmed();
+  if (blenderExe.isEmpty() || !QFileInfo::exists(blenderExe)) {
+    QMessageBox::warning(this, _("Blender Not Found"),
+                         _("Please select a valid Blender executable (blender / blender.exe)."));
+    return;
+  }
+  settings.setValue("cinema/blenderExe", blenderExe);
+
+  QString defaultPath;
+  if (activeEditor && !activeEditor->filepath.isEmpty()) {
+    const QFileInfo fi(activeEditor->filepath);
+    defaultPath = fi.absolutePath() + "/" + fi.completeBaseName() + "_cinema.png";
+  } else {
+    defaultPath = QStringLiteral("cinema_render.png");
+  }
+  const QString savePath = QFileDialog::getSaveFileName(this, _("Save Cinema Render"), defaultPath,
+                                                        _("PNG Images (*.png)"));
+  if (savePath.isEmpty()) return;
+
+  // Resolve SCAD source file (write temp copy if dirty or untitled so relative includes still work)
+  QString scadPath;
+  QString tempScadPath;
+  if (activeEditor && !activeEditor->filepath.isEmpty() && !activeEditor->isContentModified() &&
+      QFileInfo::exists(activeEditor->filepath)) {
+    scadPath = activeEditor->filepath;
+  } else if (activeEditor) {
+    QString baseDir = QDir::tempPath();
+    if (!activeEditor->filepath.isEmpty()) {
+      baseDir = QFileInfo(activeEditor->filepath).absolutePath();
+    }
+    QTemporaryFile tmpScad(baseDir + "/openscad_cinema_XXXXXX.scad");
+    tmpScad.setAutoRemove(false);
+    if (!tmpScad.open()) {
+      QMessageBox::warning(this, _("Cinema Render Failed"),
+                           _("Failed to create temporary .scad file for rendering."));
+      return;
+    }
+    const QByteArray bytes = activeEditor->toPlainText().toUtf8();
+    tmpScad.write(bytes);
+    tmpScad.close();
+    tempScadPath = tmpScad.fileName();
+    scadPath = tempScadPath;
+  } else {
+    QMessageBox::warning(this, _("Cinema Render"), _("No active editor to render."));
+    return;
+  }
+
+  // Build views JSON matching current viewport camera
+  const Camera cam = this->qglview->cam;
+  const auto vpt = cam.getVpt();
+  const auto vpr = cam.getVpr();
+  std::ostringstream camOss;
+  camOss << vpt.x() << "," << vpt.y() << "," << vpt.z() << "," << vpr.x() << "," << vpr.y() << ","
+         << vpr.z() << "," << cam.zoomValue();
+
+  const QSize sz = resCombo->currentData().toSize();
+  nlohmann::json viewSpec = {
+    {"output", savePath.toStdString()},
+    {"width", sz.width()},
+    {"height", sz.height()},
+    {"samples", samplesSpin->value()},
+    {"backdrop", backdropCombo->currentData().toString().toStdString()},
+    {"floor_style", floorCombo->currentData().toString().toStdString()},
+    {"hdri_name", hdriCombo->currentText().trimmed().toStdString()},
+    {"hdri_rotation_deg", hdriRotSpin->value()},
+    {"floor_shadow", shadowCheck->isChecked()},
+    {"postprocess", postCheck->isChecked()},
+    {"crop_alpha", cropAlphaCheck->isChecked()},
+    {"camera", camOss.str()},
+    {"fov", cam.fovValue()},
+    {"projection", cam.projection == Camera::ProjectionType::ORTHOGONAL ? "o" : "p"},
+  };
+  if (dofCheck->isChecked()) {
+    viewSpec["fstop"] = dofSpin->value();
+  }
+  const nlohmann::json viewsJson = nlohmann::json::array({viewSpec});
+
+  QTemporaryFile tmpViews(QDir::tempPath() + "/openscad_cinema_views_XXXXXX.json");
+  tmpViews.setAutoRemove(false);
+  if (!tmpViews.open()) {
+    if (!tempScadPath.isEmpty()) QFile::remove(tempScadPath);
+    QMessageBox::warning(this, _("Cinema Render Failed"),
+                         _("Failed to write temporary views.json file."));
+    return;
+  }
+  const std::string viewsDump = viewsJson.dump(2);
+  tmpViews.write(viewsDump.data(), static_cast<qint64>(viewsDump.size()));
+  tmpViews.close();
+  const QString tempViewsPath = tmpViews.fileName();
+
+  auto *proc = new QProcess(this);
+  QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+  env.insert(QStringLiteral("OPENSCAD_FRC_BIN"), QString::fromStdString(tc.openscad_bin));
+  env.insert(QStringLiteral("BLENDER_EXE"), blenderExe);
+  proc->setProcessEnvironment(env);
+
+  auto *progress = new QProgressDialog(
+    _("Path-tracing cinema render via Blender Cycles...\n(This may take 15-120 seconds depending on "
+      "samples and resolution.)"),
+    _("Cancel"), 0, 0, this);
+  progress->setWindowTitle(_("Blender Cycles Cinema Render"));
+  progress->setWindowModality(Qt::WindowModal);
+  progress->setMinimumDuration(0);
+  progress->show();
+
+  connect(progress, &QProgressDialog::canceled, proc, [proc]() {
+    if (proc->state() != QProcess::NotRunning) {
+      proc->kill();
+    }
+  });
+
+  connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+          [this, proc, progress, tempScadPath, tempViewsPath, savePath](int exitCode,
+                                                                       QProcess::ExitStatus status) {
+            const QByteArray stdoutData = proc->readAllStandardOutput();
+            const QByteArray stderrData = proc->readAllStandardError();
+            const bool canceled = progress->wasCanceled();
+            progress->close();
+            progress->deleteLater();
+            proc->deleteLater();
+            if (!tempScadPath.isEmpty()) QFile::remove(tempScadPath);
+            QFile::remove(tempViewsPath);
+
+            if (canceled) {
+              LOG("Cinema render canceled.");
+              return;
+            }
+
+            if (status != QProcess::NormalExit || exitCode != 0) {
+              QString detail = QString::fromUtf8(stdoutData + "\n" + stderrData).trimmed();
+              if (detail.size() > 1500) detail = detail.right(1500);
+              LOG(message_group::UI_Warning, "Cinema render failed: %1$s", detail.toStdString());
+              QMessageBox::warning(this, _("Cinema Render Failed"), detail);
+              return;
+            }
+
+            QString summary = QString(_("Saved cinema render to:\n%1")).arg(savePath);
+            try {
+              const auto res = nlohmann::json::parse(stdoutData.toStdString());
+              if (res.is_object()) {
+                const std::string device = res.value("device", "unknown");
+                const double elapsed = res.value("total_elapsed_s", res.value("blender_elapsed_s", 0.0));
+                summary = QString(_("Saved cinema render (%1, %2 s):\n%3"))
+                            .arg(QString::fromStdString(device))
+                            .arg(elapsed, 0, 'f', 1)
+                            .arg(savePath);
+                LOG("Exported Cycles cinema render (%1$s, %2$.1fs): %3$s", device, elapsed,
+                    savePath.toStdString());
+              }
+            } catch (...) {
+              LOG("Exported Cycles cinema render: %1$s", savePath.toStdString());
+            }
+
+            statusBar()->showMessage(QString("Saved cinema render: %1").arg(savePath), 5000);
+            QMessageBox doneBox(this);
+            doneBox.setIcon(QMessageBox::Information);
+            doneBox.setWindowTitle(_("Cinema Render Complete"));
+            doneBox.setText(summary);
+            auto *openBtn = doneBox.addButton(_("Open Image"), QMessageBox::ActionRole);
+            doneBox.addButton(QMessageBox::Ok);
+            doneBox.exec();
+            if (doneBox.clickedButton() == openBtn) {
+              QDesktopServices::openUrl(QUrl::fromLocalFile(savePath));
+            }
+          });
+
+  const QStringList args = {
+    QString::fromStdString(tc.cinema_script),
+    QStringLiteral("--scad"),
+    scadPath,
+    QStringLiteral("--views-json"),
+    QStringLiteral("@") + tempViewsPath,
+  };
+  proc->start(QString::fromStdString(tc.python_bin), args);
 }
 
 void MainWindow::on_fileActionNewWindow_triggered()
@@ -4097,16 +4404,44 @@ bool MainWindow::startLiveMcpServer(uint16_t port)
   return true;
 }
 
+void MainWindow::stopLiveMcpServer()
+{
+  if (guiMcpServer) {
+    guiMcpServer->stop();
+  }
+  if (windowActionToggleLiveMcp) {
+    const QSignalBlocker blocker(windowActionToggleLiveMcp);
+    windowActionToggleLiveMcp->setChecked(false);
+  }
+}
+
+bool MainWindow::isLiveMcpRunning() const
+{
+  return guiMcpServer && guiMcpServer->isRunning();
+}
+
+uint16_t MainWindow::liveMcpPort() const
+{
+  return guiMcpServer ? guiMcpServer->port() : 0;
+}
+
 void MainWindow::on_windowActionToggleLiveMcp_triggered()
 {
   if (windowActionToggleLiveMcp && windowActionToggleLiveMcp->isChecked()) {
-    startLiveMcpServer(GuiMcpServer::DEFAULT_PORT);
+    const QSettingsCached settings;
+    const uint16_t port =
+      static_cast<uint16_t>(settings.value("mcp/liveServerPort", GuiMcpServer::DEFAULT_PORT).toUInt());
+    startLiveMcpServer(port > 0 ? port : GuiMcpServer::DEFAULT_PORT);
   } else {
-    if (guiMcpServer) {
-      guiMcpServer->stop();
-    }
+    stopLiveMcpServer();
     LOG("Live GUI MCP server stopped.");
   }
+}
+
+void MainWindow::on_windowActionMcpSetup_triggered()
+{
+  McpSetupDialog dlg(this, this);
+  dlg.exec();
 }
 
 /**

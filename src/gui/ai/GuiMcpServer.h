@@ -90,7 +90,8 @@ private:
   static HttpRequest parseHttpRequest(const QByteArray& raw);
   bool isAllowedRequest(const HttpRequest& req) const;
   static void sendHttpResponse(QTcpSocket *sock, int status_code, const char *status_text,
-                               const char *content_type, const std::string& body);
+                               const char *content_type, const std::string& body,
+                               const std::string& extra_headers = {});
   void writeDiscoveryFile() const;
   void removeDiscoveryFile() const;
 

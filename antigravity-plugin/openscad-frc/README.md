@@ -11,3 +11,13 @@ Antigravity MCP App bundle for **OpenSCAD FRC** (`openscad --mcp`), bringing:
 
 - OpenSCAD FRC binary (`openscad` / `openscad.exe`) on `PATH`, in `~/builds/openscad-ucrt64/`, or configured via `OPENSCAD_FRC_BIN`.
 - Python 3.10+ (stdlib only — no extra pip packages required).
+- Optional: Blender 4.x/5.x (`BLENDER_EXE` or on `PATH`) for `render_cinema` OptiX/Cycles path-tracing.
+
+## Connecting AI Assistants (Antigravity, Claude, ChatGPT)
+
+From the OpenSCAD FRC desktop GUI, open **Window -> Connect AI Assistants (MCP Setup)...** for one-click plugin install, config merging, and copy-paste commands:
+
+- **Antigravity:** Installs/syncs this plugin to `~/.gemini/config/plugins/openscad-frc` (preserving `server/external_cad_bridge.py`).
+- **Claude Desktop & Claude Code:** Merges `openscad_frc_mcp` into `claude_desktop_config.json` or provides the `claude mcp add` command.
+- **ChatGPT Desktop / Codex CLI:** Merges `[mcp_servers.openscad_frc]` into `~/.codex/config.toml` or provides the `codex mcp add` command.
+- **ChatGPT Web (Streamable HTTP Connector):** Run `python server/openscad_mcp_launcher.py --http --port 27184 --http-token <token>` and expose it over HTTPS with `cloudflared tunnel --url http://127.0.0.1:27184`.
