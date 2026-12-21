@@ -3,6 +3,7 @@
 #include <string>
 #include <system_error>
 
+#include "Feature.h"
 #include "core/Builtins.h"
 #include "core/McpServer.h"
 #include "core/parsersettings.h"
@@ -51,6 +52,9 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
   });
 
   McpSession session(tmpDir);
+  if (!Feature::ExperimentalPart.is_enabled()) {
+    SKIP("Experimental 'part' feature disabled in this build");
+  }
 
   // 1) Custom shooter plate using patterns & motor mount cutouts + COTS hardware + Rebels parts
   const std::string asmSrc =
