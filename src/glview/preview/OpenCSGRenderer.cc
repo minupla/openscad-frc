@@ -269,8 +269,7 @@ void OpenCSGRenderer::draw(bool showedges, const ShaderUtils::ShaderInfo *shader
     GL_CHECKD(glDepthFunc(GL_LEQUAL));
   };
 
-  const bool isStudio =
-    shaderinfo && shaderinfo->type == ShaderUtils::ShaderType::STUDIO_RENDERING;
+  const bool isStudio = shaderinfo && shaderinfo->type == ShaderUtils::ShaderType::STUDIO_RENDERING;
   if (isStudio) {
     // Global two-pass draw across all CSG products during Studio renders so translucent
     // panels never get occluded by opaque parts declared later in the scene tree.
@@ -410,14 +409,13 @@ void OpenCSGRenderer::createCSGVBOProducts(const CSGProducts& products, bool hig
           bool mirrored = false;
           Transform3d mPos;
           factorMirroredTransform(csgobj.leaf->matrix, mirrored, mPos);
-          auto entry = vbo_cache->getOrCreate(csgobj.leaf->polyset, item.last_color,
-                                              item.override_color, filter, shaderinfo, mirrored,
-                                              calcNumVertices(*csgobj.leaf->polyset));
+          auto entry =
+            vbo_cache->getOrCreate(csgobj.leaf->polyset, item.last_color, item.override_color, filter,
+                                   shaderinfo, mirrored, calcNumVertices(*csgobj.leaf->polyset));
           if (entry && entry->shader_state) {
             vertex_states.emplace_back(std::make_shared<CachedVBOShaderVertexState>(entry));
           }
-          auto cachedVs =
-            std::make_shared<CachedOpenCSGVertexState>(entry, mPos, csgobj.leaf->index);
+          auto cachedVs = std::make_shared<CachedOpenCSGVertexState>(entry, mPos, csgobj.leaf->index);
           vertex_states.emplace_back(cachedVs);
           if (entry && entry->depth_state) {
             vertex_state_container->addPrimitive(std::make_unique<CachedOpenCSGVBOPrim>(
@@ -427,11 +425,10 @@ void OpenCSGRenderer::createCSGVBOProducts(const CSGProducts& products, bool hig
           add_shader_pointers(*vbo_builder, shaderinfo);
           vbo_builder->create_surface(*csgobj.leaf->polyset, csgobj.leaf->matrix, item.last_color,
                                       enable_barycentric, item.override_color, filter);
-          if (const auto csg_vs =
-                std::dynamic_pointer_cast<OpenCSGVertexState>(vertex_states.back())) {
+          if (const auto csg_vs = std::dynamic_pointer_cast<OpenCSGVertexState>(vertex_states.back())) {
             csg_vs->setCsgObjectIndex(csgobj.leaf->index);
-            vertex_state_container->addPrimitive(createVBOPrimitive(
-              csg_vs, OpenCSG::Intersection, csgobj.leaf->polyset->getConvexity()));
+            vertex_state_container->addPrimitive(
+              createVBOPrimitive(csg_vs, OpenCSG::Intersection, csgobj.leaf->polyset->getConvexity()));
           }
         }
       }
@@ -454,14 +451,13 @@ void OpenCSGRenderer::createCSGVBOProducts(const CSGProducts& products, bool hig
           bool mirrored = false;
           Transform3d mPos;
           factorMirroredTransform(csgobj.leaf->matrix, mirrored, mPos);
-          auto entry = vbo_cache->getOrCreate(csgobj.leaf->polyset, item.last_color,
-                                              item.override_color, filter, shaderinfo, mirrored,
-                                              calcNumVertices(*csgobj.leaf->polyset));
+          auto entry =
+            vbo_cache->getOrCreate(csgobj.leaf->polyset, item.last_color, item.override_color, filter,
+                                   shaderinfo, mirrored, calcNumVertices(*csgobj.leaf->polyset));
           if (entry && entry->shader_state) {
             vertex_states.emplace_back(std::make_shared<CachedVBOShaderVertexState>(entry));
           }
-          auto cachedVs =
-            std::make_shared<CachedOpenCSGVertexState>(entry, mPos, csgobj.leaf->index);
+          auto cachedVs = std::make_shared<CachedOpenCSGVertexState>(entry, mPos, csgobj.leaf->index);
           vertex_states.emplace_back(cachedVs);
           csg_vs_base = cachedVs;
           if (!item.has_opaque && entry && entry->depth_state) {
@@ -472,13 +468,12 @@ void OpenCSGRenderer::createCSGVBOProducts(const CSGProducts& products, bool hig
           add_shader_pointers(*vbo_builder, shaderinfo);
           vbo_builder->create_surface(*csgobj.leaf->polyset, csgobj.leaf->matrix, item.last_color,
                                       enable_barycentric, item.override_color, filter);
-          if (const auto csg_vs =
-                std::dynamic_pointer_cast<OpenCSGVertexState>(vertex_states.back())) {
+          if (const auto csg_vs = std::dynamic_pointer_cast<OpenCSGVertexState>(vertex_states.back())) {
             csg_vs->setCsgObjectIndex(csgobj.leaf->index);
             csg_vs_base = csg_vs;
             if (!item.has_opaque) {
-              vertex_state_container->addPrimitive(createVBOPrimitive(
-                csg_vs, OpenCSG::Intersection, csgobj.leaf->polyset->getConvexity()));
+              vertex_state_container->addPrimitive(
+                createVBOPrimitive(csg_vs, OpenCSG::Intersection, csgobj.leaf->polyset->getConvexity()));
             }
           } else {
             assert(false && "Intersection surface state was nullptr");

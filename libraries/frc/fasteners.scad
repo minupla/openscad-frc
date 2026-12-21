@@ -63,3 +63,15 @@ module frc_blind_rivet(dia_in = 0.1875, grip_max_in = 0.25) {
             cylinder(h = 1.65, d = head_d, $fn = 20);
     }
 }
+
+// Bolt circle pattern of #10-32 motor mounting screws seated on the +Z plate face (shanks along -Z)
+module frc_motor_bolts(bcd = 50.8, bolts = 4, start_angle = 45, plate_t = 3.175,
+                       length_in = 0.375, style = "bhcs") {
+    for (i = [0 : bolts - 1]) {
+        ang = start_angle + i * 360 / bolts;
+        translate([bcd / 2 * cos(ang), bcd / 2 * sin(ang), plate_t])
+            mirror([0, 0, 1])
+                if (style == "shcs") frc_shcs_10_32(length_in);
+                else frc_bhcs_10_32(length_in);
+    }
+}

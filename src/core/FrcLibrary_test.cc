@@ -20,7 +20,8 @@ namespace {
 void ensureFrcLibTestEnv()
 {
   static const bool initialized = []() {
-    PlatformUtils::registerApplicationPath(fs::temp_directory_path().generic_string());
+    const auto testsDir = fs::path(OPENSCAD_TEST_DATA_DIR).parent_path();
+    PlatformUtils::registerApplicationPath(testsDir.generic_string());
     Builtins::initialize();
     parser_init();
     RenderSettings::inst()->backend3D = RenderBackend3D::ManifoldBackend;
@@ -223,4 +224,39 @@ TEST_CASE(
     REQUIRE(info.has_value());
     CHECK(info->density_g_cm3 > 0.0);
   }
+
+  // 5) ANSI #25 chain drive (15T -> 38T hunting-tooth ratio, exact 66-link loop) + motor bolts
+  const std::string chainSrc =
+    "include <frc/all.scad>\n"
+    "t_drive = 15; t_driven = 38;\n"
+    "c_dist = frc_chain_center_dist(t_drive, t_driven, 66);\n"
+    "p_m = [-80, 0]; p_a = p_m + [c_dist, 0];\n"
+    "z_c = FRC_PLATE_1_8 + 14.0;\n"
+    "translate(p_m) frc_motor_kraken_x60();\n"
+    "translate(p_m) frc_motor_bolts(plate_t = FRC_PLATE_1_8, length_in = 0.375);\n"
+    "translate([p_m[0], p_m[1], z_c])\n"
+    "  frc_sprocket_25(t_drive, bore_type = \"spline_xs\", hub_h = 5.0,\n"
+    "    phase_deg = frc_chain_sprocket1_angle(p_m, t_drive, p_a, t_driven));\n"
+    "translate([p_a[0], p_a[1], -10]) frc_hex_shaft(length = 50, nominal_in = 0.5);\n"
+    "translate([p_a[0], p_a[1], z_c])\n"
+    "  frc_sprocket_25(t_driven, bore_type = \"hex\", bore_in = 0.5,\n"
+    "    phase_deg = frc_chain_sprocket2_angle(p_m, t_drive, p_a, t_driven));\n"
+    "frc_roller_chain_25(p_m, t_drive, p_a, t_driven, z = z_c);\n";
+  const auto chainInsp = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 8},
+    {"method", "tools/call"},
+    {"params", {{"name", "inspect_geometry"}, {"arguments", {{"source", chainSrc}}}}},
+  }));
+  REQUIRE(chainInsp["ok"] == true);
+  CHECK(chainInsp["metrics"]["is_manifold"] == true);
+  const auto chainInt = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 9},
+    {"method", "tools/call"},
+    {"params", {{"name", "check_interference"}, {"arguments", {{"source", chainSrc}}}}},
+  }));
+  REQUIRE(chainInt["ok"] == true);
+  CHECK(chainInt["collision_free"] == true);
+  CHECK(chainInt["collision_count"] == 0);
 }

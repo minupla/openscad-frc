@@ -58,6 +58,12 @@ Power-transmission parts that spin and transfer force from motors to wheels or r
 - `frc_wheel(od_in = 4.0, width_in = 1.0, bore_in = 0.5, tire_color = [0.16, 0.16, 0.18, 1], ...)`
 - `frc_htd5m_pulley(teeth = 24, width_mm = 15.0, bore_in = 0.5, flanged = true, ...)`
 - `frc_spur_gear_20dp(teeth = 36, face_width_in = 0.375, bore_in = 0.5, ...)`
+- **Sprockets & roller chain:** A **sprocket** is a toothed wheel that pulls a **roller chain**. **ANSI** (*American National Standards Institute*) **`#25` roller chain** uses `1/4"` (`6.35 mm`) spacing between links and is the most common FRC chain size.
+  - `frc_sprocket_pitch_r(teeth, pitch = 6.35)` — pitch circle radius in mm
+  - `frc_chain_center_dist(t1, t2, links, pitch = 6.35)` — exact axle-to-axle distance (mm) for an integer link count
+  - `frc_chain_sprocket1_angle(p1, t1, p2, t2, pitch = 6.35)` / `frc_chain_sprocket2_angle(...)` — tooth-valley alignment angles (degrees)
+  - `frc_sprocket_25(teeth = 15, bore_type = "hex", bore_in = 0.5, bore_mm = 8.15, thickness = 2.8, hub_h = 0, phase_deg = 0, lightening_holes = true, ...)`
+  - `frc_roller_chain_25(p1, t1, p2, t2, z = 0, sprocket_t = 2.8, ...)` — closed roller chain loop with alternating inner and outer link sideplates
 
 ### `fasteners.scad` — Common FRC Hardware
 Standard bolts, locknuts, and rivets. Screw head seats rest at `Z = 0`, shanks extend along `+Z`, and heads sit along `-Z`:
@@ -73,6 +79,7 @@ Standard bolts, locknuts, and rivets. Screw head seats rest at `Z = 0`, shanks e
 - `frc_nylock_10_32(color = [0.76, 0.78, 0.80, 1])`
 - `frc_nylock_1_4_20(color = [0.76, 0.78, 0.80, 1])`
 - `frc_blind_rivet(dia_in = 0.1875, grip_max_in = 0.25)`
+- `frc_motor_bolts(bcd = 50.8, bolts = 4, start_angle = 45, plate_t = 3.175, length_in = 0.375, style = "bhcs")` — ring of `#10-32` motor mounting screws seated on the `+Z` plate face
 
 ### `electronics.scad` — Control System Envelopes
 Sized and weighed 3D boxes matching the real mounting footprint of core FRC electronics (origin centered at `Z = 0`). Use these to reserve space and prevent collisions with moving mechanisms:
