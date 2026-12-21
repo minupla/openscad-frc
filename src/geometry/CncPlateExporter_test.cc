@@ -47,8 +47,10 @@
 
 #include "geometry/manifold/ManifoldGeometry.h"
 #endif
-#include "io/dxfdata.h"
+#include "io/DxfData.h"
 #include "utils/scope_guard.hpp"
+
+#ifdef ENABLE_MANIFOLD
 
 namespace fs = std::filesystem;
 
@@ -122,8 +124,6 @@ bool pointInPolygon2d(const Polygon2d& poly, const Vector2d& pt)
 }
 
 }  // namespace
-
-#ifdef ENABLE_MANIFOLD
 
 TEST_CASE("CncPlateExporter slices multi-depth plates and round-trips through DxfData", "[cnc]")
 {

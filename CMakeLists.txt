@@ -790,32 +790,29 @@ set(OCCT_REQUIRED_COMPONENTS
 )
 if(ENABLE_OCCT STREQUAL "AUTO")
   find_package(OpenCASCADE QUIET COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
-  if(OpenCASCADE_FOUND)
-    message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
-    if(OpenCASCADE_INCLUDE_DIR)
-      target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
-    endif()
-    target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
-    target_link_libraries(OpenSCADLibInternal PUBLIC
-      TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
-      TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
-      TKG3d TKG2d TKMath TKernel)
-  else()
-    message(STATUS "OpenCASCADE (STEP): disabled (not found)")
-  endif()
 elseif(ENABLE_OCCT)
   find_package(OpenCASCADE REQUIRED COMPONENTS ${OCCT_REQUIRED_COMPONENTS})
+else()
+  message(STATUS "OpenCASCADE (STEP): disabled per user request")
+endif()
+
+if(OpenCASCADE_FOUND)
   message(STATUS "OpenCASCADE (STEP): ${OpenCASCADE_VERSION}")
   if(OpenCASCADE_INCLUDE_DIR)
     target_include_directories(OpenSCADLibInternal SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR})
   endif()
   target_compile_definitions(OpenSCADLibInternal PUBLIC ENABLE_OCCT)
+  if(OpenCASCADE_VERSION VERSION_GREATER_EQUAL "7.8.0" OR TARGET TKDESTEP)
+    set(OCCT_STEP_LIBS TKDESTEP TKDE)
+  else()
+    set(OCCT_STEP_LIBS TKSTEP TKSTEPAttr TKSTEP209 TKSTEPBase)
+  endif()
   target_link_libraries(OpenSCADLibInternal PUBLIC
-    TKDESTEP TKXCAF TKXSBase TKDE TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
+    ${OCCT_STEP_LIBS} TKXCAF TKXSBase TKLCAF TKCAF TKCDF TKVCAF TKV3d TKService
     TKMesh TKShHealing TKBO TKBool TKPrim TKTopAlgo TKGeomAlgo TKBRep TKGeomBase
     TKG3d TKG2d TKMath TKernel)
-else()
-  message(STATUS "OpenCASCADE (STEP): disabled per user request")
+elseif(ENABLE_OCCT STREQUAL "AUTO")
+  message(STATUS "OpenCASCADE (STEP): disabled (not found)")
 endif()
 
 # Automatically add the current source and build directories to the include path.

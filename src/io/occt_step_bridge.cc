@@ -29,6 +29,8 @@
 
 #ifdef ENABLE_OCCT
 
+#include <Standard_Version.hxx>
+
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
@@ -39,7 +41,9 @@
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
+#if OCC_VERSION_HEX >= 0x070800
 #include <DESTEP_Parameters.hxx>
+#endif
 #include <GProp_GProps.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <Interface_Static.hxx>
@@ -54,7 +58,6 @@
 #include <STEPControl_StepModelType.hxx>
 #include <STEPControl_Writer.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
-#include <Standard_Version.hxx>
 #include <TColStd_SequenceOfAsciiString.hxx>
 #include <TCollection_AsciiString.hxx>
 #include <TDataStd_Name.hxx>
@@ -72,7 +75,9 @@
 #include <TopoDS_Shell.hxx>
 #include <TopoDS_Solid.hxx>
 #include <TopoDS_Vertex.hxx>
+#if OCC_VERSION_HEX >= 0x070800
 #include <UnitsMethods_LengthUnit.hxx>
+#endif
 #include <XCAFApp_Application.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
@@ -83,6 +88,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -285,7 +291,12 @@ OcctStepMeshResult occtReadStepFile(const std::string& filename, double linDefl,
   cafReader.SetNameMode(Standard_True);
   cafReader.SetLayerMode(Standard_True);
 
+#if OCC_VERSION_HEX >= 0x070700
   IFSelect_ReturnStatus status = cafReader.ReadStream(filename.c_str(), ifs);
+#else
+  ifs.close();
+  IFSelect_ReturnStatus status = cafReader.ReadFile(filename.c_str());
+#endif
   if (status != IFSelect_RetDone) {
     if (!doc.IsNull()) app->Close(doc);
     res.error = "Failed to parse STEP file: " + filename;
@@ -298,7 +309,9 @@ OcctStepMeshResult occtReadStepFile(const std::string& filename, double linDefl,
     res.source_length_units.emplace_back(unitLengths.Value(i).ToCString());
   }
 
+#if OCC_VERSION_HEX >= 0x070600
   cafReader.ChangeReader().SetSystemLengthUnit(1.0);
+#endif
   cafReader.Transfer(doc);
 
   Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
@@ -314,12 +327,19 @@ OcctStepMeshResult occtReadStepFile(const std::string& filename, double linDefl,
   }
 
   if (instances.empty()) {
-    ifs.clear();
-    ifs.seekg(0, std::ios::beg);
     STEPControl_Reader plainReader;
     Interface_Static::SetCVal("xstep.cascade.unit", "MM");
-    if (plainReader.ReadStream(filename.c_str(), ifs) == IFSelect_RetDone) {
+#if OCC_VERSION_HEX >= 0x070700
+    ifs.clear();
+    ifs.seekg(0, std::ios::beg);
+    const IFSelect_ReturnStatus plainStatus = plainReader.ReadStream(filename.c_str(), ifs);
+#else
+    const IFSelect_ReturnStatus plainStatus = plainReader.ReadFile(filename.c_str());
+#endif
+    if (plainStatus == IFSelect_RetDone) {
+#if OCC_VERSION_HEX >= 0x070600
       plainReader.SetSystemLengthUnit(1.0);
+#endif
       plainReader.TransferRoots();
       const TopoDS_Shape one = plainReader.OneShape();
       if (!one.IsNull()) {
@@ -603,6 +623,8 @@ OcctStepWriteResult occtWriteStepSolid(const std::vector<std::array<double, 3>>&
 
   Message::DefaultMessenger()->RemovePrinters(STANDARD_TYPE(Message_PrinterOStream));
   Interface_Static::SetCVal("xstep.cascade.unit", "MM");
+  STEPControl_Writer writer;
+#if OCC_VERSION_HEX >= 0x070800
   DESTEP_Parameters params;
   params.WriteSchema = DESTEP_Parameters::WriteMode_StepSchema_AP214IS;
   params.WriteUnit = UnitsMethods_LengthUnit_Millimeter;
@@ -610,17 +632,38 @@ OcctStepWriteResult occtWriteStepSolid(const std::vector<std::array<double, 3>>&
   if (!productName.empty()) {
     params.WriteProductName = productName.c_str();
   }
-
-  STEPControl_Writer writer;
   const IFSelect_ReturnStatus xferStatus = writer.Transfer(rootShape, STEPControl_AsIs, params);
+#else
+  Interface_Static::SetCVal("write.step.schema", "AP214IS");
+  Interface_Static::SetCVal("write.step.unit", "MM");
+  if (!productName.empty()) {
+    Interface_Static::SetCVal("write.step.product.name", productName.c_str());
+  }
+  const IFSelect_ReturnStatus xferStatus = writer.Transfer(rootShape, STEPControl_AsIs);
+#endif
   if (xferStatus != IFSelect_RetDone) {
     res.error = "STEP transfer failed";
     return res;
   }
 
+#if OCC_VERSION_HEX >= 0x070700
   std::ostringstream oss;
   const IFSelect_ReturnStatus writeStatus = writer.WriteStream(oss);
   res.step_bytes = oss.str();
+#else
+  const fs::path tmpPath =
+    fs::temp_directory_path() /
+    ("openscad_step_export_" + std::to_string(reinterpret_cast<uintptr_t>(&res)) + ".step");
+  const IFSelect_ReturnStatus writeStatus = writer.Write(tmpPath.string().c_str());
+  if (writeStatus == IFSelect_RetDone) {
+    std::ifstream tmpIfs(tmpPath, std::ios::binary);
+    std::ostringstream oss;
+    oss << tmpIfs.rdbuf();
+    res.step_bytes = oss.str();
+  }
+  std::error_code rmEc;
+  fs::remove(tmpPath, rmEc);
+#endif
   if (writeStatus != IFSelect_RetDone || res.step_bytes.empty()) {
     res.error = "STEP serialization failed";
     res.step_bytes.clear();
