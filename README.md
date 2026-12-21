@@ -34,16 +34,17 @@ Create a new `.scad` file and include the bundled FRC library:
 include <frc/all.scad>
 
 part("Shooter Side Plate", material="6061-Al", process="cnc", thickness=FRC_PLATE_1_8)
-    linear_extrude(height=FRC_PLATE_1_8, convexity=10)
-        difference() {
-            frc_rounded_rect_2d(frc_in(10), frc_in(5), r=6.35);
-            translate([-frc_in(3), 0]) frc_kraken_x60_mount_2d();
-            translate([frc_in(2), frc_in(1)]) frc_bearing_bore_2d();
-            translate([-frc_in(0.5), 0]) frc_hex_bore_2d(0.5);
-        }
+    color([0.82, 0.84, 0.87])
+        linear_extrude(height=FRC_PLATE_1_8, convexity=10)
+            difference() {
+                frc_rounded_rect_2d(frc_in(10), frc_in(5), r=6.35);
+                translate([-frc_in(3), 0]) frc_kraken_x60_mount_2d();
+                translate([frc_in(2), frc_in(1)]) frc_bearing_bore_2d();
+                translate([-frc_in(0.5), 0]) frc_hex_bore_2d(0.5);
+            }
 
-translate([-frc_in(3), 0, FRC_PLATE_1_8]) frc_motor_kraken_x60();
-translate([frc_in(2), frc_in(1), 0]) frc_flanged_hex_bearing();
+translate([-frc_in(3), 0, 0]) frc_motor_kraken_x60();
+translate([frc_in(2), frc_in(1), FRC_PLATE_1_8]) mirror([0, 0, 1]) frc_flanged_hex_bearing();
 ```
 
 Try these actions next:

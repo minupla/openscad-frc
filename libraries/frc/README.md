@@ -29,7 +29,7 @@ Cutouts and hole layouts you subtract from flat plates before extruding them to 
 - `frc_rounded_rect_2d(w, h, r = 3.175, center = true, $fn = 24)`
 - `frc_slot_2d(length, width, center = true, $fn = 24)`
 - `frc_hex_bore_2d(nominal_in = 0.5, clearance = 0.15)`
-- `frc_bearing_bore_2d(od = 28.575, clearance = 0.05, $fn = 48)`
+- `frc_bearing_bore_2d(od = 28.575, clearance = 0.05, $fn = 64)`
 - `frc_grid_holes_2d(nx, ny, pitch_x = 12.7, pitch_y = 12.7, d = 5.08, center = true, $fn = 24)`
 - `frc_bolt_circle_2d(bcd = 50.8, count = 4, d = 5.08, start_angle = 45, $fn = 24)`
 - `frc_isogrid_2d(region_w, region_h, pitch = 38.1, web = 6.35, fillet_r = 3.175, $fn = 20)`
@@ -52,7 +52,7 @@ Standard FRC **brushless Direct Current (DC) motors** and matching mounting hole
 ### `motion.scad` — Bearings, Shafts, Spacers, Wheels, Pulleys & Gears
 Power-transmission parts that spin and transfer force from motors to wheels or rollers:
 - **Key terms:** A **flanged bearing** is a ball bearing with a thin outer lip so it cannot push all the way through a plate. **Hex shaft** transmits torque without needing a separate key or pin. **HTD 5M** (*High Torque Drive*, 5 mm tooth spacing) is a common timing-belt tooth profile. **20 DP** (*20 Diametral Pitch*) describes a gear with 20 teeth per inch of pitch diameter — only gears with the same DP mesh properly.
-- `frc_flanged_hex_bearing(bore_in = 0.5, od_in = 1.125, width = 7.9375, ...)`
+- `frc_flanged_hex_bearing(bore_in = 0.5, od_in = 1.125, width = 7.9375, ...)` — flange seat at `Z = 0`, flange along `-Z`, barrel along `+Z` (use `mirror([0, 0, 1])` at `Z = thickness` to press in from the `+Z` face).
 - `frc_hex_shaft(length = 254, nominal_in = 0.5, hollow = true, bore_d = 5.105, ...)`
 - `frc_hex_spacer(length_in = 1.0, od_in = 0.75, bore_in = 0.5, ...)`
 - `frc_wheel(od_in = 4.0, width_in = 1.0, bore_in = 0.5, tire_color = [0.16, 0.16, 0.18, 1], ...)`
