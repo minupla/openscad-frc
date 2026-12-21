@@ -57,6 +57,26 @@ module frc_bolt_circle_2d(bcd = 50.8, count = 4, d = 5.08, start_angle = 45, $fn
     }
 }
 
+// 2D REV ION MAXSpline bore (1.125" = 28.575 mm bearing circle + 6 radial spline keyways)
+module frc_maxspline_bore_2d(clearance = 0.15) {
+    base_d = 28.575 + clearance;
+    lobe_od = 32.6 + clearance;
+    lobe_w = 7.2 + clearance;
+    union() {
+        circle(d = base_d, $fn = 48);
+        for (i = [0 : 5]) {
+            rotate(i * 60)
+                translate([0, -lobe_w / 2])
+                    square([lobe_od / 2, lobe_w]);
+        }
+    }
+}
+
+// 2D panel mounting hole for standard Allen-Bradley 855PB Robot Signal Light (22.5 mm nominal)
+module frc_rsl_hole_2d(clearance = 0.3) {
+    circle(d = 22.5 + clearance, $fn = 36);
+}
+
 // 2D alternating isogrid pocket triangles inside a rectangular region centered at origin
 module frc_isogrid_2d(region_w, region_h, pitch = 38.1, web = 6.35, fillet_r = 3.175, $fn = 20) {
     tri_w = max(8, pitch - web);

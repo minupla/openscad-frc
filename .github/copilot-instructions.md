@@ -4,7 +4,7 @@ Follow **[AGENTS.md](../AGENTS.md)** as the canonical rule set for this reposito
 
 ## FRC CAD & OpenSCAD
 - Prefer `openscad_frc_mcp` MCP tools over repeated `openscad` CLI invocations.
-- Keep OpenSCAD dimensions in **mm** (`frc_in(...)` / `frc_ft(...)` for inches/feet) and reuse `include <frc/all.scad>` COTS parts & hole patterns.
+- Keep OpenSCAD dimensions in **mm** (`frc_in(...)` / `frc_ft(...)` for inches/feet) and reuse `include <frc/all.scad>` COTS parts & hole patterns (`motors`, `gearboxes`, `swerve`, `motion`, `electronics`, `pneumatics`, `tubing`, `fasteners`).
 - Wrap physical solids in `part("name", material=..., process=..., thickness=..., infill=..., mass_g=..., vendor=...)`.
 - Validate parts with `inspect_geometry` (`is_manifold == true`, `degenerate_triangles == 0`, `grounded == true` for 3D prints).
 - Audit assemblies with `check_interference`, `check_frame_perimeter`, and `generate_bom`.

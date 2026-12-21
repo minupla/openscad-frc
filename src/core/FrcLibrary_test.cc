@@ -259,4 +259,88 @@ TEST_CASE(
   REQUIRE(chainInt["ok"] == true);
   CHECK(chainInt["collision_free"] == true);
   CHECK(chainInt["collision_count"] == 0);
+
+  // 6) Expanded COTS catalog: swerve modules, gearboxes, motors/servos, #35 chain, timing belt,
+  // MAXSpline, bearings, compliant wheels, electronics/sensors, pneumatics, fasteners & REB presets
+  const std::string cotsSrc =
+    "include <frc/all.scad>\n"
+    "frc_swerve_maxswerve_3in(wheel_angle_deg = 15);\n"
+    "translate([240, 0, 0]) frc_swerve_sds_mk5n(variant = \"A\");\n"
+    "translate([480, 0, 0]) frc_swerve_sds_mk5n(variant = \"B\");\n"
+    "translate([720, 0, 0]) frc_swerve_sds_mk4i();\n"
+    "translate([0, 220, 90]) frc_maxplanetary(stages = 2);\n"
+    "translate([110, 220, 90]) frc_ultraplanetary(stages = 2);\n"
+    "translate([220, 220, 90]) frc_planetary_x(stages = 2);\n"
+    "translate([340, 220, 90]) frc_versaplanetary(stages = 2);\n"
+    "translate([460, 220, 90]) frc_sport_gearbox(stages = 2);\n"
+    "translate([0, 380, 120]) frc_motor_neo2();\n"
+    "translate([100, 380, 120]) frc_motor_cim();\n"
+    "translate([200, 380, 120]) frc_motor_minicim();\n"
+    "translate([300, 380, 120]) frc_motor_775pro();\n"
+    "translate([380, 380, 0]) frc_servo_standard(20);\n"
+    "translate([460, 380, 0]) frc_servo_micro(-15);\n"
+    "c35 = frc_chain_center_dist(15, 32, 58, pitch = 9.525);\n"
+    "p35a = [0, 560]; p35b = [c35, 560];\n"
+    "translate([p35a[0], p35a[1], 0]) frc_sprocket_35(15, bore_type = \"hex\",\n"
+    "  phase_deg = frc_chain_sprocket1_angle(p35a, 15, p35b, 32, 9.525));\n"
+    "translate([p35b[0], p35b[1], 0]) frc_sprocket_35(32, bore_type = \"hex\",\n"
+    "  phase_deg = frc_chain_sprocket2_angle(p35a, 15, p35b, 32, 9.525));\n"
+    "frc_roller_chain_35(p35a, 15, p35b, 32, z = 0);\n"
+    "cb = frc_belt_center_dist(18, 36, 72, pitch_mm = 5.0);\n"
+    "bp1 = [0, 740]; bp2 = [cb, 740];\n"
+    "translate([bp1[0], bp1[1], 0]) frc_htd5m_pulley(18, width_mm = 15.0);\n"
+    "translate([bp2[0], bp2[1], 0]) frc_htd5m_pulley(36, width_mm = 15.0);\n"
+    "frc_timing_belt(bp1, 18, bp2, 36, pitch_mm = 5.0, width_mm = 15.0, z = 0);\n"
+    "translate([320, 740, 0]) frc_compliant_wheel(4.0, 1.0, \"maxspline\", 0.5, 35);\n"
+    "translate([460, 740, 0]) frc_maxspline_shaft(length = 80);\n"
+    "translate([540, 740, 0]) frc_maxspline_collar();\n"
+    "translate([660, 740, 0]) frc_vh109_radio();\n"
+    "translate([810, 740, 0]) frc_main_breaker_120a();\n"
+    "translate([910, 740, 20]) frc_rsl();\n"
+    "translate([0, 920, 0]) frc_ctre_pdp2();\n"
+    "translate([280, 920, 0]) frc_rev_ph();\n"
+    "translate([440, 920, 0]) frc_ctre_pcm();\n"
+    "translate([600, 920, 0]) frc_air_compressor();\n"
+    "translate([820, 920, 0]) frc_pneumatic_cylinder(20, 100, extension = 0.5);\n"
+    "translate([900, 920, 0]) frc_pancake_cylinder(extension = 0.5);\n"
+    "translate([0, 1080, 0]) frc_rev_through_bore_encoder();\n"
+    "translate([100, 1080, 0]) frc_cancoder();\n"
+    "translate([180, 1080, 0]) frc_jetson_orin_nano();\n"
+    "translate([320, 1080, 0]) reb_0015_sprocket_35(15);\n"
+    "translate([420, 1080, 0]) reb_0018_bearing_retainer(true);\n";
+  const auto cotsVal = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 10},
+    {"method", "tools/call"},
+    {"params", {{"name", "validate_scad"}, {"arguments", {{"source", cotsSrc}}}}},
+  }));
+  CHECK(cotsVal["valid"] == true);
+  CHECK(cotsVal["diagnostics"].empty());
+  const auto cotsInsp = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 11},
+    {"method", "tools/call"},
+    {"params", {{"name", "inspect_geometry"}, {"arguments", {{"source", cotsSrc}}}}},
+  }));
+  REQUIRE(cotsInsp["ok"] == true);
+  CHECK(cotsInsp["metrics"]["is_manifold"] == true);
+  CHECK(cotsInsp["metrics"]["degenerate_triangles"] == 0);
+  const auto cotsInt = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 12},
+    {"method", "tools/call"},
+    {"params", {{"name", "check_interference"}, {"arguments", {{"source", cotsSrc}}}}},
+  }));
+  REQUIRE(cotsInt["ok"] == true);
+  CHECK(cotsInt["collision_free"] == true);
+  CHECK(cotsInt["collision_count"] == 0);
+  const auto cotsBom = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 13},
+    {"method", "tools/call"},
+    {"params", {{"name", "generate_bom"}, {"arguments", {{"source", cotsSrc}}}}},
+  }));
+  REQUIRE(cotsBom["ok"] == true);
+  CHECK(cotsBom["unique_parts"].get<size_t>() >= 35);
+  CHECK(cotsBom["total_mass_g"].get<double>() > 15000.0);
 }

@@ -186,11 +186,13 @@ Open **Window → Connect AI Assistants (MCP Setup)...** in the desktop GUI to i
 | **DXF** | Drawing Exchange Format — a standard 2D vector drawing format used by CNC routers, laser cutters, and waterjets. |
 | **EXR / HDRI** | OpenEXR (`.exr`) / High Dynamic Range Image — a wide-brightness-range 360° image used in 3D rendering to cast natural lighting and reflections. |
 | **FD 1 (`stdout`)** | File Descriptor 1 — a program's standard output stream. Keeping logs out of FD 1 prevents corrupting MCP JSON messages. |
+| **FHCS** | Flat Head Cap Screw — tapered countersunk screw that sits flush with a plate surface. |
 | **FRC** | *FIRST* (*For Inspiration and Recognition of Science and Technology*) Robotics Competition — a high school robotics competition where teams design, build, and program 120+ lb robots each season. |
 | **Fresnel Effect** | Real-world optical behavior where clear materials like glass or polycarbonate look see-through head-on but more reflective at shallow grazing angles. |
 | **GPU** | Graphics Processing Unit — hardware specialized for fast parallel math, used for 3D previews and ray-traced renders. |
+| **GT2** | Gates Tooth 2 — a rounded timing-belt tooth profile (3 mm pitch is common on compact FRC intakes and arms). |
 | **GUI** | Graphical User Interface — the visual app window with buttons, menus, and a 3D viewport. |
-| **HDPE / UHMW** | High-Density Polyethylene / Ultra-High-Molecular-Weight polyethylene — tough, low-friction plastics commonly used for intake rails, guides, and wear pads. |
+| **HDPE / UHMW** | High-Density Polyethylene / Ultra-High-Molecular-Weight polyethylene — tough, low-friction plastics commonly used for intake rails, guides, chain tensioners, and wear pads. |
 | **HTTP / HTTPS** | Hypertext Transfer Protocol (Secure) — the web protocol used for remote APIs and connectors. HTTPS encrypts traffic so passwords and tokens stay private. |
 | **Infill** | The percentage and pattern of plastic printed inside a 3D-printed part (`0%` hollow to `100%` solid). |
 | **IOR** | Index of Refraction — a number describing how strongly a transparent material bends light (clear polycarbonate / Lexan is `1.586`). |
@@ -201,12 +203,21 @@ Open **Window → Connect AI Assistants (MCP Setup)...** in the desktop GUI to i
 | **MCP** | Model Context Protocol — an open standard letting AI assistants connect safely to local apps and engineering tools. |
 | **OCCT** | Open CASCADE Technology — the open-source CAD geometry kernel used to read and write STEP files. |
 | **PA-CF / PETG / PLA** | Common 3D-printing filaments: Polyamide-Carbon Fiber (very strong), Polyethylene Terephthalate Glycol (durable), and Polylactic Acid (easy prototyping). |
+| **PCM / PH** | Pneumatics Control Module (CTRE) / Pneumatic Hub (REV Robotics) — control boards that switch compressed-air solenoids and run the air compressor. |
+| **PDP / PDH** | Power Distribution Panel (CTRE) / Power Distribution Hub (REV Robotics) — the main breaker board that splits battery power to motors and electronics. |
 | **Pocket** | A recessed CNC cut that removes material only partway through a plate instead of cutting all the way through. |
 | **Polycarbonate (Lexan)** | A very tough, shatter-resistant clear plastic favored in FRC for shields, chutes, and lightweight flex plates. |
+| **PSI** | Pounds per Square Inch — unit of air pressure (FRC pneumatic systems are regulated up to 120 PSI stored and 60 PSI working). |
 | **RGBA** | Red, Green, Blue, Alpha — four numbers describing a color plus its transparency (`Alpha`). |
+| **RSL** | Robot Signal Light — the mandatory orange beacon that blinks when a robot is enabled and stays solid when disabled. |
+| **SDS** | Swerve Drive Specialties — vendor of the MK4i and MK5n swerve drive modules. |
+| **Shore A Durometer** | Scale measuring how soft or hard rubber wheels are (`30A`–`35A` squish easily for intakes; `60A`–`80A` are firmer). |
+| **SPDT** | Single-Pole Double-Throw — a common three-terminal limit switch wiring layout with both Normally Open and Normally Closed contacts. |
 | **SSAA** | Supersampling Anti-Aliasing — rendering an image at higher resolution (e.g., 2×) and shrinking it back down to eliminate jagged stair-step edges. |
 | **STEP** | Standard for the Exchange of Product Data (`.step`/`.stp`) — the standard vendor CAD exchange format storing exact 3D surfaces and colors. |
 | **SVG** | Scalable Vector Graphics — a crisp, resolution-independent 2D image format used for laser/CNC cut previews and web diagrams. |
+| **ToF** | Time-of-Flight — an optical sensor that measures distance by timing how fast a tiny light pulse bounces back from a game piece. |
 | **TOML** | Tom's Obvious, Minimal Language — a readable configuration file format used by tools such as Codex CLI. |
 | **UI** | User Interface — the visual controls and panels a person interacts with in an app. |
+| **VRM** | Voltage Regulator Module — converts variable 12 V battery power into steady 12 V and 5 V rails for radios and low-power sensors. |
 | **XML** | Extensible Markup Language — a tag-based text file format used by `.sldmat` material libraries. |

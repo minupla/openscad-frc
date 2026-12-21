@@ -2,6 +2,7 @@
 use <units.scad>
 use <patterns.scad>
 use <motion.scad>
+use <fasteners.scad>
 
 REBELS_RED          = [0.85, 0.08, 0.10, 1.0];
 REBELS_BLACK        = [0.10, 0.10, 0.12, 1.0];
@@ -41,6 +42,58 @@ module reb_0008_htd5m_pulley(teeth = 24, width_mm = 15.0, bore_in = 0.5) {
 module reb_0010_gear_20dp(teeth = 36, face_width_in = 0.375, bore_in = 0.5) {
     frc_spur_gear_20dp(teeth = teeth, face_width_in = face_width_in, bore_in = bore_in,
                        color = REBELS_ALUMINUM, name = str("REB-0010 ", teeth, "T 20DP Gear"));
+}
+
+// Additional Team 2702 Rebels Configurable Library Helpers (REB-0002..REB-0020)
+module reb_0002_hex_collar_375() {
+    frc_hex_shaft_collar(bore_in = 0.375, color = REBELS_BLACK, name = "REB-0002 3/8in Hex Collar");
+}
+module reb_0003_hex_collar_500() {
+    frc_hex_shaft_collar(bore_in = 0.5, color = REBELS_BLACK, name = "REB-0003 1/2in Hex Collar");
+}
+module reb_0004_hex_clip_spacer(length_in = 0.5) {
+    frc_clip_spacer(length_in = length_in, bore_in = 0.5, hex_bore = true, color = REBELS_RED,
+                    name = str("REB-0004 ", length_in, "in Hex Clip Spacer"));
+}
+module reb_0009_gt2_pulley(teeth = 24, width_mm = 9.0, bore_in = 0.5) {
+    frc_gt2_3m_pulley(teeth = teeth, width_mm = width_mm, bore_in = bore_in, flanged = true,
+                      color = REBELS_BLACK, name = str("REB-0009 ", teeth, "T GT2-3M Pulley"));
+}
+module reb_0011_round_spacer_10(length_in = 0.5) {
+    frc_round_spacer(length_in = length_in, id_in = 0.201, od_in = 0.375, color = REBELS_RED,
+                     name = str("REB-0011 ", length_in, "in #10 Spacer"));
+}
+module reb_0012_round_spacer_250(length_in = 0.5) {
+    frc_round_spacer(length_in = length_in, id_in = 0.260, od_in = 0.500, color = REBELS_RED,
+                     name = str("REB-0012 ", length_in, "in 1/4in Spacer"));
+}
+module reb_0014_sprocket_25(teeth = 16, bore_in = 0.5) {
+    frc_sprocket_25(teeth = teeth, bore_type = "hex", bore_in = bore_in, color = REBELS_BLACK,
+                    name = str("REB-0014 ", teeth, "T #25 Sprocket"));
+}
+module reb_0015_sprocket_35(teeth = 15, bore_in = 0.5) {
+    frc_sprocket_35(teeth = teeth, bore_type = "hex", bore_in = bore_in, color = REBELS_BLACK,
+                    name = str("REB-0015 ", teeth, "T #35 Sprocket"));
+}
+module reb_0016_heat_insert(thread = "#10-32") {
+    frc_heat_set_insert(thread = thread);
+}
+module reb_0018_bearing_retainer(cantilevered = false) {
+    part(cantilevered ? "REB-0019 Bearing Retainer (Cantilever)" : "REB-0018 Bearing Retainer",
+         material = "6061-Al", process = "cnc", thickness = 3.175,
+         part_number = cantilevered ? "REB-0019" : "REB-0018", vendor = "Team 2702",
+         color = REBELS_RED)
+    color(REBELS_RED)
+    linear_extrude(height = 3.175, convexity = 6)
+        difference() {
+            circle(d = cantilevered ? 50.8 : 44.45, $fn = 40);
+            circle(d = 24.5, $fn = 36);
+            frc_bolt_circle_2d(bcd = 36.0, count = 4, d = 5.08, start_angle = 45, $fn = 18);
+        }
+}
+module reb_0020_round_clip_spacer_375(length_in = 0.5) {
+    frc_clip_spacer(length_in = length_in, bore_in = 0.375, hex_bore = false, color = REBELS_RED,
+                    name = str("REB-0020 ", length_in, "in 3/8in Clip Spacer"));
 }
 
 // FRC Bumper Rail + Dual Pool Noodle + Fabric Wrap Segment (centered along X, 0..height along Z)

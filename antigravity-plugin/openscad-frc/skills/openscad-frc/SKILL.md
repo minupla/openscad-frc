@@ -91,8 +91,10 @@ part("intake") {
 ## Bundled FRC COTS Library (`libraries/frc/`)
 
 Use `include <frc/all.scad>` (or `<frc/units.scad>`, `<frc/patterns.scad>`,
-`<frc/tubing.scad>`, `<frc/motors.scad>`, `<frc/motion.scad>`,
-`<frc/fasteners.scad>`, `<frc/electronics.scad>`, `<frc/rebels.scad>`,
-`<frc/banner.scad>`) for parametric box tubing, gussets, motors, bearings,
-shafts, pulleys, electronics envelopes, Team 2702 Rebels colors, and Blue
-Banner award graphics.
+`<frc/tubing.scad>`, `<frc/motors.scad>`, `<frc/gearboxes.scad>`,
+`<frc/swerve.scad>`, `<frc/motion.scad>`, `<frc/fasteners.scad>`,
+`<frc/electronics.scad>`, `<frc/pneumatics.scad>`, `<frc/rebels.scad>`,
+`<frc/banner.scad>`) for parametric box tubing, gussets, motors, planetary
+gearboxes, swerve modules, bearings, shafts, collars, belts, `#25`/`#35` chains,
+electronics/sensors, pneumatics, Team 2702 Rebels presets, and Blue Banner
+award graphics.
