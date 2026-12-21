@@ -1,11 +1,12 @@
 // FRC Standard Brushless Motors & 2D Mounting Patterns
-// All motors align with mounting face at Z = 0, body along -Z (or shaft along +Z).
+// All motors align with mounting face at Z = 0, body along -Z, pilot boss & shaft along +Z.
+// Dimensions and masses match official WCP, CTRE, VEXpro, and REV Robotics datasheets.
 use <units.scad>
 use <patterns.scad>
 
 // Generic 2D motor mount cutout (pilot bore + bolt circle)
 module frc_motor_mount_2d(pilot_d = 19.2, bcd = 50.8, bolts = 4, bolt_d = 5.08, start_angle = 45) {
-    circle(d = pilot_d, $fn = 36);
+    circle(d = pilot_d, $fn = 48);
     frc_bolt_circle_2d(bcd = bcd, count = bolts, d = bolt_d, start_angle = start_angle, $fn = 24);
 }
 
@@ -24,7 +25,7 @@ module _frc_motor_body(name, pn, vendor, mass_g, od, len, pilot_d, pilot_h, shaf
         // Pilot boss at +Z
         if (pilot_h > 0) {
             color([0.75, 0.77, 0.80, 1])
-                cylinder(h = pilot_h, d = pilot_d, $fn = 36);
+                cylinder(h = pilot_h, d = pilot_d, $fn = 48);
         }
         // Output shaft along +Z
         color([0.82, 0.84, 0.86, 1])
@@ -32,42 +33,50 @@ module _frc_motor_body(name, pn, vendor, mass_g, od, len, pilot_d, pilot_h, shaf
     }
 }
 
-// CTRE Kraken X60 (60mm OD x 72mm long, 2" / 50.8mm #10-32 x4 bolt circle, 19.05mm pilot, 10mm spline)
+// WCP / CTRE Kraken X60 (WCP-0940: 60mm OD x 75mm long, 544 g / 1.20 lb,
+// 2.00" / 50.8mm #10-32 bolt circle, 0.750" x 0.1875" pilot, 8mm OD x 1.250" SplineXS shaft)
 module frc_motor_kraken_x60(color = [0.16, 0.16, 0.18, 1]) {
-    _frc_motor_body("Kraken X60", "21-244684", "WCP/CTRE", 568, 60.0, 72.0, 19.05, 2.0, 10.0, 22.0,
+    _frc_motor_body("Kraken X60", "WCP-0940", "WCP/CTRE", 544, 60.0, 75.0, 19.05, 4.76, 8.0, 31.75,
                     50.8, 4, color, [0.10, 0.45, 0.22, 1]);
 }
 module frc_kraken_x60_mount_2d() { frc_motor_mount_2d(19.2, 50.8, 4, 5.08, 45); }
 
-// CTRE Kraken X44 (44mm OD x 56.4mm long, 1.375" / 34.925mm #10-32 x4 bolt circle, 19.05mm pilot)
+// WCP / CTRE Kraken X44 (WCP-0941: 44mm OD x 75mm long, 340 g / 0.75 lb,
+// 1.375" / 34.925mm #10-32 bolt circle, 0.750" x 0.1875" pilot, 8mm OD x 1.250" SplineXS shaft)
 module frc_motor_kraken_x44(color = [0.16, 0.16, 0.18, 1]) {
-    _frc_motor_body("Kraken X44", "21-922293", "WCP/CTRE", 335, 44.0, 56.4, 19.05, 2.0, 8.0, 18.0,
+    _frc_motor_body("Kraken X44", "WCP-0941", "WCP/CTRE", 340, 44.0, 75.0, 19.05, 4.76, 8.0, 31.75,
                     34.925, 4, color, [0.10, 0.45, 0.22, 1]);
 }
 module frc_kraken_x44_mount_2d() { frc_motor_mount_2d(19.2, 34.925, 4, 5.08, 45); }
 
-// VEX / CTRE Falcon 500 (60mm OD x 72mm long, 2" #10-32 x4 bolt circle)
+// VEXpro / CTRE Falcon 500 (217-6515: 60mm OD x 81mm long, 500 g / 1.10 lb,
+// 2.00" / 50.8mm #10-32 x4 bolt circle, 0.750" x 0.125" pilot, 14T 20DP spline x 1.00" shaft)
 module frc_motor_falcon_500(color = [0.14, 0.14, 0.16, 1]) {
-    _frc_motor_body("Falcon 500", "217-6515", "VEXpro/CTRE", 544, 60.0, 72.0, 19.05, 2.0, 8.0, 22.0,
+    _frc_motor_body("Falcon 500", "217-6515", "VEXpro/CTRE", 500, 60.0, 81.0, 19.05, 3.18, 11.4, 25.4,
                     50.8, 4, color, [0.65, 0.15, 0.15, 1]);
 }
+module frc_falcon_500_mount_2d() { frc_motor_mount_2d(19.2, 50.8, 4, 5.08, 45); }
 
-// REV NEO Brushless Motor (60mm OD x 58mm long, 2" #10-32 bolt circle)
+// REV NEO Brushless Motor (REV-21-1650: 60mm OD x 58.25mm long, 425 g / 0.938 lb,
+// 2.00" / 50.8mm #10-32 x4 CIM bolt circle, 0.750" pilot, 8mm shaft)
 module frc_motor_neo(color = [0.22, 0.24, 0.27, 1]) {
-    _frc_motor_body("REV NEO", "REV-21-1650", "REV Robotics", 426, 60.0, 58.0, 19.05, 2.0, 8.0, 25.0,
-                    50.8, 6, color, [0.90, 0.42, 0.10, 1]);
+    _frc_motor_body("REV NEO", "REV-21-1650", "REV Robotics", 425, 60.0, 58.25, 19.05, 2.5, 8.0, 25.0,
+                    50.8, 4, color, [0.90, 0.42, 0.10, 1]);
 }
-module frc_neo_mount_2d() { frc_motor_mount_2d(19.2, 50.8, 6, 5.08, 30); }
+module frc_neo_mount_2d() { frc_motor_mount_2d(19.2, 50.8, 4, 5.08, 45); }
 
-// REV NEO Vortex (59.5mm OD x 79.7mm long with integrated VortexFlex/Spline, 445 g)
+// REV NEO Vortex (REV-21-1652: 60mm OD x 79.7mm docked length, 445 g / 0.98 lb,
+// 2.00" / 50.8mm #10-32 x4 bolt circle, 0.750" pilot, 1/2" hex output bore envelope)
 module frc_motor_neo_vortex(color = [0.18, 0.19, 0.22, 1]) {
-    _frc_motor_body("REV NEO Vortex", "REV-21-1652", "REV Robotics", 445, 59.5, 79.7, 19.05, 2.0,
+    _frc_motor_body("REV NEO Vortex", "REV-21-1652", "REV Robotics", 445, 60.0, 79.7, 19.05, 2.5,
                     12.7, 20.0, 50.8, 4, color, [0.90, 0.42, 0.10, 1]);
 }
+module frc_neo_vortex_mount_2d() { frc_motor_mount_2d(19.2, 50.8, 4, 5.08, 45); }
 
-// REV NEO 550 (36mm OD x 30.8mm long, 25mm M3 bolt circle)
+// REV NEO 550 (REV-21-1651: 36mm OD x 44.5mm long, 142 g / 0.313 lb,
+// 25mm M3 x2 bolt circle, 13mm pilot, 3.175mm x 7mm shaft)
 module frc_motor_neo_550(color = [0.22, 0.24, 0.27, 1]) {
-    _frc_motor_body("REV NEO 550", "REV-21-1651", "REV Robotics", 136, 36.0, 30.8, 13.0, 2.0, 3.175,
-                    12.0, 25.0, 2, color, [0.90, 0.42, 0.10, 1]);
+    _frc_motor_body("REV NEO 550", "REV-21-1651", "REV Robotics", 142, 36.0, 44.5, 13.0, 1.6, 3.175,
+                    7.0, 25.0, 2, color, [0.90, 0.42, 0.10, 1]);
 }
 module frc_neo_550_mount_2d() { frc_motor_mount_2d(13.2, 25.0, 2, 3.4, 0); }

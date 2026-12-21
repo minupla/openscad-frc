@@ -136,9 +136,11 @@ TEST_CASE(
     "translate([320, 0, 0]) frc_motor_neo_550();\n"
     "translate([0, 120, 0]) frc_frc_battery();\n"
     "translate([220, 120, 0]) frc_spark_max();\n"
-    "translate([300, 120, 0]) frc_limelight();\n"
-    "translate([380, 120, 0]) frc_pigeon2();\n"
-    "translate([440, 120, 0]) frc_canivore();\n"
+    "translate([300, 120, 0]) frc_spark_flex();\n"
+    "translate([380, 120, 0]) frc_limelight();\n"
+    "translate([480, 120, 0]) frc_limelight4();\n"
+    "translate([580, 120, 0]) frc_pigeon2();\n"
+    "translate([650, 120, 0]) frc_canivore();\n"
     "translate([0, -80, 0]) frc_bhcs_10_32();\n"
     "translate([20, -80, 0]) frc_shcs_1_4_20();\n"
     "translate([40, -80, 0]) frc_nylock_1_4_20();\n"
@@ -182,7 +184,13 @@ TEST_CASE(
     "translate([100, 200, 0]) frc_box_tube(\"2x1\", length=100);\n"
     "translate([200, 200, 0]) frc_gusset_plate(\"45_angle\");\n"
     "translate([0, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); "
-    "frc_kraken_x44_mount_2d(); }\n";
+    "frc_kraken_x44_mount_2d(); }\n"
+    "translate([80, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); "
+    "frc_neo_mount_2d(); }\n"
+    "translate([160, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); "
+    "frc_falcon_500_mount_2d(); }\n"
+    "translate([240, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); "
+    "frc_neo_vortex_mount_2d(); }\n";
   const auto accBom = parseToolJson(session.handleJsonRpc({
     {"jsonrpc", "2.0"},
     {"id", 6},
