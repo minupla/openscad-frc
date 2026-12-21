@@ -40,14 +40,14 @@ Hollow aluminum frame tubing (with optional 0.5 in / 12.7 mm hole grids) and **g
 - `frc_gusset_plate(kind = "90_corner", thickness = 3.175, leg_x = 76.2, leg_y = 76.2, pitch = 25.4, hole_d = 5.08, name = "", material = "6061-Al", color = [0.85, 0.87, 0.89, 1])` — supports `"L"`, `"T"`, `"90_corner"`, and `"45_angle"`.
 
 ### `motors.scad` — Brushless DC Motors & Mount Cutouts
-Standard FRC **brushless Direct Current (DC) motors** and matching mounting hole patterns. Each motor's mounting face sits at `Z = 0`, its body extends along `-Z`, and its output shaft points along `+Z`. The `pilot_d` cutout clears the raised center alignment lip (*pilot boss*) on the motor face so the shaft stays centered.
+Standard FRC **brushless Direct Current (DC) motors** and matching mounting hole patterns (verified against WCP, CTRE, VEXpro, and REV Robotics datasheets). Each motor's mounting face sits at `Z = 0`, its body extends along `-Z`, and its pilot boss and output shaft point along `+Z`. The `pilot_d` cutout clears the raised center alignment lip (*pilot boss*) on the motor face so the shaft stays centered.
 - `frc_motor_mount_2d(pilot_d = 19.2, bcd = 50.8, bolts = 4, bolt_d = 5.08, start_angle = 45)`
-- `frc_motor_kraken_x60(color = ...)` / `frc_kraken_x60_mount_2d()`
-- `frc_motor_kraken_x44(color = ...)` / `frc_kraken_x44_mount_2d()`
-- `frc_motor_falcon_500(color = ...)`
-- `frc_motor_neo(color = ...)` / `frc_neo_mount_2d()`
-- `frc_motor_neo_vortex(color = ...)`
-- `frc_motor_neo_550(color = ...)` / `frc_neo_550_mount_2d()`
+- `frc_motor_kraken_x60(color = ...)` / `frc_kraken_x60_mount_2d()` — WCP-0940 (60 × 75 mm, 544 g, 2.00" BCD, 8 mm SplineXS shaft)
+- `frc_motor_kraken_x44(color = ...)` / `frc_kraken_x44_mount_2d()` — WCP-0941 (44 × 75 mm, 340 g, 1.375" BCD, 8 mm SplineXS shaft)
+- `frc_motor_falcon_500(color = ...)` / `frc_falcon_500_mount_2d()` — 217-6515 (60 × 81 mm, 500 g, 2.00" BCD, 14T 20DP spline)
+- `frc_motor_neo(color = ...)` / `frc_neo_mount_2d()` — REV-21-1650 (60 × 58.25 mm, 425 g, 4-bolt 2.00" CIM BCD)
+- `frc_motor_neo_vortex(color = ...)` / `frc_neo_vortex_mount_2d()` — REV-21-1652 (60 × 79.7 mm docked, 445 g, 4-bolt 2.00" BCD)
+- `frc_motor_neo_550(color = ...)` / `frc_neo_550_mount_2d()` — REV-21-1651 (36 × 44.5 mm, 142 g, 25 mm 2× M3 BCD)
 
 ### `motion.scad` — Bearings, Shafts, Spacers, Wheels, Pulleys & Gears
 Power-transmission parts that spin and transfer force from motors to wheels or rollers:
@@ -77,14 +77,15 @@ Standard bolts, locknuts, and rivets. Screw head seats rest at `Z = 0`, shanks e
 ### `electronics.scad` — Control System Envelopes
 Sized and weighed 3D boxes matching the real mounting footprint of core FRC electronics (origin centered at `Z = 0`). Use these to reserve space and prevent collisions with moving mechanisms:
 - **Key abbreviations:** **NI** (*National Instruments*), **PDH** (*Power Distribution Hub*), **SLA** (*Sealed Lead-Acid* 12-volt battery), **CTRE** (*Cross The Road Electronics*), **IMU** (*Inertial Measurement Unit* — a gyroscope/accelerometer sensor that tracks which way the robot faces for field-oriented driving), and **CAN** (*Controller Area Network* — the two-wire daisy-chain bus connecting motor controllers and sensors).
-- `frc_roborio2()` — NI roboRIO 2.0 main robot controller (143 × 146 × 35 mm, 295 g)
+- `frc_roborio2()` — NI roboRIO 2.0 main robot controller (146 × 143 × 35 mm, 335 g)
 - `frc_rev_pdh()` — REV Robotics Power Distribution Hub (225.4 × 111.1 × 39.7 mm, 517 g)
-- `frc_battery()` — Standard 12 V, 18 Ah (amp-hour) SLA robot battery (181 × 77 × 167 mm, ~13 lb / 5,897 g)
-- `frc_spark_max()` — REV SPARK MAX motor controller (66.5 × 31.8 × 22.8 mm, 113 g)
-- `frc_spark_flex()` — REV SPARK Flex motor controller (66.5 × 31.8 × 19 mm, 88 g)
-- `frc_pigeon2()` — CTRE Pigeon 2.0 IMU heading sensor (44 × 44 × 12 mm, 23 g)
-- `frc_canivore()` — CTRE CANivore high-speed CAN FD adapter (48 × 30 × 14 mm, 32 g)
-- `frc_limelight()` — Limelight 3 / 4 vision camera (79 × 52 × 31 mm, 130 g)
+- `frc_battery()` — Standard 12 V, 18 Ah (amp-hour) SLA robot battery (181 × 76.2 × 167 mm, ~13 lb / 5,897 g)
+- `frc_spark_max()` — REV SPARK MAX motor controller (70.0 × 35.0 × 25.5 mm, 113 g)
+- `frc_spark_flex()` — REV SPARK Flex dockable motor controller (60.0 × 47.7 × 28.2 mm with 16.5 mm through-bore, ~130 g)
+- `frc_pigeon2()` — CTRE Pigeon 2.0 IMU heading sensor (45.0 × 45.0 × 13.0 mm, 30 g)
+- `frc_canivore()` — CTRE CANivore high-speed CAN FD adapter (55.1 × 39.4 × 19.3 mm, 33 g)
+- `frc_limelight()` / `frc_limelight3()` — Limelight 3 vision camera (80.6 × 49.0 × 29.5 mm, 77 g)
+- `frc_limelight4()` — Limelight 4 vision camera (95.7 × 95.7 × 22.3 mm, 136 g)
 
 ### `banner.scad` — *FIRST* Blue Banner
 - Constant: `FRC_BANNER_BLUE` (`[0.059, 0.294, 0.796, 1.0]`, `#0f4bcb`).
