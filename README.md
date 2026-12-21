@@ -105,7 +105,7 @@ If you are seeing some of these abbreviations for the first time, start here. Se
 ## Documentation
 
 - **[FRC User Guide (`doc/FRC_GUIDE.md`)](doc/FRC_GUIDE.md)** — `part()` metadata, BOM/CoG, collision and perimeter checks, CNC plate DXFs, STEP import/export, Studio and Blender Cycles Cinema renders, AI MCP setup, CLI flags, and the full student glossary.
-- **[Bundled FRC Library (`libraries/frc/README.md`)](libraries/frc/README.md)** — Complete module reference for `units`, `patterns`, `tubing`, `motors`, `motion`, `fasteners`, `electronics`, `banner`, and `rebels`.
+- **[Bundled FRC Library (`libraries/frc/README.md`)](libraries/frc/README.md)** — Complete module reference for `units`, `patterns`, `tubing`, `motors`, `gearboxes`, `swerve`, `motion`, `fasteners`, `electronics`, `pneumatics`, `banner`, and `rebels`.
 - **[Antigravity Plugin (`antigravity-plugin/openscad-frc/README.md`)](antigravity-plugin/openscad-frc/README.md)** — Interactive Three.js 3D Viewer side panel, live desktop GUI bridge, and optional external CAD bridge hook.
 - **[Upstream OpenSCAD Manual](https://en.wikibooks.org/wiki/OpenSCAD_User_Manual)** — Language syntax, Constructive Solid Geometry (CSG) primitives, and 2D-to-3D extrusions.
 

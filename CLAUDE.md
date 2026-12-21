@@ -4,7 +4,7 @@ See **[AGENTS.md](AGENTS.md)** for the full canonical rule set shared across all
 
 ## Quick Rules (FRC CAD & OpenSCAD)
 - Prefer `openscad_frc_mcp` tools over repeated `openscad` CLI calls (`validate_scad`, `inspect_geometry`, `render_views`, `render_cinema`, `generate_bom`, `check_interference`, `check_frame_perimeter`, `export_parts`, `export_cnc_plates`, `export_model`, `inspect_cad_file`, `convert_cad_to_scad`, `gui_*`).
-- Model in **mm** (`frc_in(...)` / `frc_ft(...)` for imperial specs) and reuse bundled parts via `include <frc/all.scad>`.
+- Model in **mm** (`frc_in(...)` / `frc_ft(...)` for imperial specs) and reuse bundled parts via `include <frc/all.scad>` (including `motors`, `gearboxes`, `swerve`, `motion`, `electronics`, `pneumatics`, `tubing`, and `fasteners`).
 - Wrap physical parts and COTS items in `part("name", material=..., process=..., thickness=..., infill=..., mass_g=..., vendor=...)`.
 - Check `is_manifold`, `degenerate_triangles`, and `grounded` via `inspect_geometry` before exporting.
 - Run `check_interference`, `check_frame_perimeter`, and `generate_bom` before finalizing multi-part assemblies.
