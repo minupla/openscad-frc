@@ -109,13 +109,6 @@ If you are seeing some of these abbreviations for the first time, start here. Se
 - **[Antigravity Plugin (`antigravity-plugin/openscad-frc/README.md`)](antigravity-plugin/openscad-frc/README.md)** — Interactive Three.js 3D Viewer side panel, live desktop GUI bridge, and optional external CAD bridge hook.
 - **[Upstream OpenSCAD Manual](https://en.wikibooks.org/wiki/OpenSCAD_User_Manual)** — Language syntax, Constructive Solid Geometry (CSG) primitives, and 2D-to-3D extrusions.
 
-### Built-In Rules for AI Bots
-
-Every AI assistant connected to this repository or its MCP server receives consistent FRC CAD and engineering rules automatically:
-
-- **Repository rule files:** [AGENTS.md](AGENTS.md) (shared rules for Codex/ChatGPT, Antigravity, Windsurf, and Cline), [CLAUDE.md](CLAUDE.md) (Claude Code), [.github/copilot-instructions.md](.github/copilot-instructions.md) (GitHub Copilot), and [.cursor/rules/openscad-frc.mdc](.cursor/rules/openscad-frc.mdc) (Cursor). You can copy `AGENTS.md` or `CLAUDE.md` into your own team's robot CAD repository.
-- **Live MCP `initialize.instructions`:** All three MCP entrypoints (`openscad --mcp`, `GuiMcpServer`, and `openscad_mcp_launcher.py`) send workflow rules automatically when an AI client connects.
-
 ---
 
 ## Building from Source
