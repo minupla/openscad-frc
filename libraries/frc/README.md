@@ -1,6 +1,6 @@
-# Bundled `libraries/frc/` COTS & Fabrication Library
+# Bundled `libraries/frc/` Hardware & Fabrication Library
 
-OpenSCAD FRC bundles parametric FIRST Robotics Competition parts, hole patterns, electronics envelopes, and fabrication helpers right out of the box.
+OpenSCAD FRC includes a ready-made library of parametric *FIRST* (*For Inspiration and Recognition of Science and Technology*) Robotics Competition (FRC) parts, **Commercial Off-The-Shelf (COTS)** hardware (items you buy from vendors), hole patterns, control-system envelopes, and fabrication helpers.
 
 Include everything at once:
 
@@ -8,20 +8,24 @@ Include everything at once:
 include <frc/all.scad>
 ```
 
-Or include/use focused modules individually (e.g., `use <frc/motors.scad>`).
+Or pull in just the module you need (for example, `use <frc/motors.scad>`).
 
-> **Stock OpenSCAD compatibility:** `units.scad` defines a passthrough `part()` compatibility shim so scripts using `libraries/frc/` still compile in unmodified upstream OpenSCAD. In OpenSCAD FRC, enabling `part` (automatic in `--mcp` mode or via `--enable=part`) unlocks native BOM, mass/CoG, collision, and CNC plate DXF support.
+> **Stock OpenSCAD compatibility:** `units.scad` defines a passthrough `part()` helper so scripts using `libraries/frc/` still compile in regular OpenSCAD. In OpenSCAD FRC, enabling `part` (automatic with `--mcp`, or pass `--enable=part`) turns on native **Bill of Materials (BOM)**, mass / **Center of Gravity (CoG)**, collision checking, and **Computer Numerical Control (CNC)** **Drawing Exchange Format (DXF)** plate exports.
 
 ---
 
 ## Module Reference
 
 ### `units.scad` — Units, Plate Thicknesses & Fastener Clearances
+Robotics hardware in North America mixes inches and millimeters (mm). Use these constants and helpers to keep every model in millimeters internally without doing mental math:
+- **Key abbreviations:** **AF** (*Across Flats*) is the flat-to-flat width of a 6-sided hex shaft or nut; **OD** (*Outside Diameter*) is the outer width of a round bearing or wheel.
 - Constants: `FRC_INCH` (`25.4`), `FRC_FOOT` (`304.8`), `FRC_PLATE_1_16`, `FRC_PLATE_3_32`, `FRC_PLATE_1_8`, `FRC_PLATE_3_16`, `FRC_PLATE_1_4`, `FRC_PLATE_3_8`, `FRC_HEX_1_2_AF`, `FRC_HEX_3_8_AF`, `FRC_BEARING_1_125_OD`.
 - Functions: `frc_in(inches)`, `frc_ft(feet)`, `frc_mm_to_in(mm)`, `frc_hole_dia(spec)`, `frc_hex_af(nominal = 0.5, clearance = 0.15)`.
-- Compatibility shim: `part(...)` (overridden by native `PartNode` when `part` feature is enabled).
+- Compatibility shim: `part(...)` (replaced by native `PartNode` metadata when the `part` feature is enabled).
 
 ### `patterns.scad` — 2D Fabrication Patterns
+Cutouts and hole layouts you subtract from flat plates before extruding them to 3D:
+- **Key terms:** **BCD** (*Bolt Circle Diameter*) is the diameter of an imaginary circle passing through the center of a ring of mounting bolts. An **isogrid** is a lattice of rounded triangular cutouts used to shed weight while keeping a plate stiff.
 - `frc_rounded_rect_2d(w, h, r = 3.175, center = true, $fn = 24)`
 - `frc_slot_2d(length, width, center = true, $fn = 24)`
 - `frc_hex_bore_2d(nominal_in = 0.5, clearance = 0.15)`
@@ -31,11 +35,12 @@ Or include/use focused modules individually (e.g., `use <frc/motors.scad>`).
 - `frc_isogrid_2d(region_w, region_h, pitch = 38.1, web = 6.35, fillet_r = 3.175, $fn = 20)`
 
 ### `tubing.scad` — Box Tubing & Gusset Plates
+Hollow aluminum frame tubing (with optional 0.5 in / 12.7 mm hole grids) and **gusset plates** (flat aluminum plates bolted or riveted across joints to strengthen corners):
 - `frc_box_tube(profile = "2x1", length = 508, wall = 3.175, holes = true, hole_pitch = 12.7, hole_d = 5.08, name = "", color = [0.75, 0.77, 0.79, 1])` — supports `"1x1"`, `"2x1"`, `"1.5x1.5"`, and `"2x2"`.
 - `frc_gusset_plate(kind = "90_corner", thickness = 3.175, leg_x = 76.2, leg_y = 76.2, pitch = 25.4, hole_d = 5.08, name = "", material = "6061-Al", color = [0.85, 0.87, 0.89, 1])` — supports `"L"`, `"T"`, `"90_corner"`, and `"45_angle"`.
 
-### `motors.scad` — Brushless Motors & Mount Cutouts
-Mounting face at `Z = 0`, body extends along `-Z`, shaft along `+Z`:
+### `motors.scad` — Brushless DC Motors & Mount Cutouts
+Standard FRC **brushless Direct Current (DC) motors** and matching mounting hole patterns. Each motor's mounting face sits at `Z = 0`, its body extends along `-Z`, and its output shaft points along `+Z`. The `pilot_d` cutout clears the raised center alignment lip (*pilot boss*) on the motor face so the shaft stays centered.
 - `frc_motor_mount_2d(pilot_d = 19.2, bcd = 50.8, bolts = 4, bolt_d = 5.08, start_angle = 45)`
 - `frc_motor_kraken_x60(color = ...)` / `frc_kraken_x60_mount_2d()`
 - `frc_motor_kraken_x44(color = ...)` / `frc_kraken_x44_mount_2d()`
@@ -45,6 +50,8 @@ Mounting face at `Z = 0`, body extends along `-Z`, shaft along `+Z`:
 - `frc_motor_neo_550(color = ...)` / `frc_neo_550_mount_2d()`
 
 ### `motion.scad` — Bearings, Shafts, Spacers, Wheels, Pulleys & Gears
+Power-transmission parts that spin and transfer force from motors to wheels or rollers:
+- **Key terms:** A **flanged bearing** is a ball bearing with a thin outer lip so it cannot push all the way through a plate. **Hex shaft** transmits torque without needing a separate key or pin. **HTD 5M** (*High Torque Drive*, 5 mm tooth spacing) is a common timing-belt tooth profile. **20 DP** (*20 Diametral Pitch*) describes a gear with 20 teeth per inch of pitch diameter — only gears with the same DP mesh properly.
 - `frc_flanged_hex_bearing(bore_in = 0.5, od_in = 1.125, width = 7.9375, ...)`
 - `frc_hex_shaft(length = 254, nominal_in = 0.5, hollow = true, bore_d = 5.105, ...)`
 - `frc_hex_spacer(length_in = 1.0, od_in = 0.75, bore_in = 0.5, ...)`
@@ -53,7 +60,13 @@ Mounting face at `Z = 0`, body extends along `-Z`, shaft along `+Z`:
 - `frc_spur_gear_20dp(teeth = 36, face_width_in = 0.375, bore_in = 0.5, ...)`
 
 ### `fasteners.scad` — Common FRC Hardware
-Head seat at `Z = 0`, shank along `+Z`, head along `-Z`:
+Standard bolts, locknuts, and rivets. Screw head seats rest at `Z = 0`, shanks extend along `+Z`, and heads sit along `-Z`:
+- **Fastener abbreviations:**
+  - **`#10-32` / `1/4-20`**: Unified inch screw sizes (diameter gauge/inches followed by threads per inch).
+  - **SHCS** (*Socket Head Cap Screw*): Strong screw with a tall cylindrical hex-wrench (Allen) head.
+  - **BHCS** (*Button Head Cap Screw*): Low-profile screw with a rounded Allen head, useful where clearance is tight.
+  - **Nylock**: Locknut with a built-in nylon ring that grips threads so robot vibration does not shake it loose.
+  - **Blind Rivet** (*"pop" rivet*): Permanent fastener installed from just one side of hollow box tubing.
 - `frc_shcs_10_32(length_in = 0.75)`
 - `frc_bhcs_10_32(length_in = 0.5)`
 - `frc_shcs_1_4_20(length_in = 1.0)`
@@ -62,22 +75,23 @@ Head seat at `Z = 0`, shank along `+Z`, head along `-Z`:
 - `frc_blind_rivet(dia_in = 0.1875, grip_max_in = 0.25)`
 
 ### `electronics.scad` — Control System Envelopes
-Origin at center of mounting footprint (`Z = 0`):
-- `frc_roborio2()` — NI roboRIO 2.0 (143 × 146 × 35 mm, 295 g)
-- `frc_rev_pdh()` — REV Power Distribution Hub (225.4 × 111.1 × 39.7 mm, 517 g)
-- `frc_battery()` — Standard 12V 18Ah SLA Battery (181 × 77 × 167 mm, ~13 lb / 5897 g)
-- `frc_spark_max()` — REV SPARK MAX (66.5 × 31.8 × 22.8 mm, 113 g)
-- `frc_spark_flex()` — REV SPARK Flex (66.5 × 31.8 × 19 mm, 88 g)
-- `frc_pigeon2()` — CTRE Pigeon 2.0 IMU (44 × 44 × 12 mm, 23 g)
-- `frc_canivore()` — CTRE CANivore (48 × 30 × 14 mm, 32 g)
-- `frc_limelight()` — Limelight 3 / 4 Vision Camera (79 × 52 × 31 mm, 130 g)
+Sized and weighed 3D boxes matching the real mounting footprint of core FRC electronics (origin centered at `Z = 0`). Use these to reserve space and prevent collisions with moving mechanisms:
+- **Key abbreviations:** **NI** (*National Instruments*), **PDH** (*Power Distribution Hub*), **SLA** (*Sealed Lead-Acid* 12-volt battery), **CTRE** (*Cross The Road Electronics*), **IMU** (*Inertial Measurement Unit* — a gyroscope/accelerometer sensor that tracks which way the robot faces for field-oriented driving), and **CAN** (*Controller Area Network* — the two-wire daisy-chain bus connecting motor controllers and sensors).
+- `frc_roborio2()` — NI roboRIO 2.0 main robot controller (143 × 146 × 35 mm, 295 g)
+- `frc_rev_pdh()` — REV Robotics Power Distribution Hub (225.4 × 111.1 × 39.7 mm, 517 g)
+- `frc_battery()` — Standard 12 V, 18 Ah (amp-hour) SLA robot battery (181 × 77 × 167 mm, ~13 lb / 5,897 g)
+- `frc_spark_max()` — REV SPARK MAX motor controller (66.5 × 31.8 × 22.8 mm, 113 g)
+- `frc_spark_flex()` — REV SPARK Flex motor controller (66.5 × 31.8 × 19 mm, 88 g)
+- `frc_pigeon2()` — CTRE Pigeon 2.0 IMU heading sensor (44 × 44 × 12 mm, 23 g)
+- `frc_canivore()` — CTRE CANivore high-speed CAN FD adapter (48 × 30 × 14 mm, 32 g)
+- `frc_limelight()` — Limelight 3 / 4 vision camera (79 × 52 × 31 mm, 130 g)
 
-### `banner.scad` — FIRST Blue Banner
+### `banner.scad` — *FIRST* Blue Banner
 - Constant: `FRC_BANNER_BLUE` (`[0.059, 0.294, 0.796, 1.0]`, `#0f4bcb`).
-- `frc_blue_banner(width = 620, cable_height = 600, ...)` — standalone Blue Banner in the XZ plane with swallowtail notch and 4-color FIRST icon.
+- `frc_blue_banner(width = 620, cable_height = 600, ...)` — standalone Blue Banner in the XZ plane with its swallowtail notch and 4-color *FIRST* icon.
 
 ### `rebels.scad` — Team 2702 Rebels Presets & Bumper Helper
-Reference team library showing how any team can wrap `libraries/frc/` with their own part numbers and palette:
+An example team-specific wrapper showing how any FRC team can store its own part numbers, colors, and bumper geometry on top of `libraries/frc/`:
 - Palette: `REBELS_RED`, `REBELS_BLACK`, `REBELS_WHITE`, `REBELS_ALUMINUM`, `REBELS_POLYCARBONATE`.
 - Presets: `reb_0001_bearing(...)`, `reb_0005_hex_spacer(...)`, `reb_0008_htd5m_pulley(...)`, `reb_0010_gear_20dp(...)`.
 - Bumper envelope: `frc_bumper_segment(length = 762, alliance = "red", name = "Bumper Segment")`.
