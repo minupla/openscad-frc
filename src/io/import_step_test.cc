@@ -42,8 +42,10 @@
 #include "geometry/GeometryEvaluator.h"
 #include "geometry/GeometryInspector.h"
 #include "geometry/PolySet.h"
+#ifdef ENABLE_MANIFOLD
 #include "geometry/manifold/ManifoldGeometry.h"
 #include "geometry/manifold/manifoldutils.h"
+#endif
 #include "glview/RenderSettings.h"
 #include "io/export.h"
 #include "io/import_step.h"
@@ -52,6 +54,8 @@
 #include "utils/scope_guard.hpp"
 
 namespace fs = std::filesystem;
+
+#if defined(ENABLE_OCCT) && defined(ENABLE_MANIFOLD)
 
 namespace {
 
@@ -109,8 +113,6 @@ std::shared_ptr<const Geometry> evalScad(const std::string& code, const fs::path
 }
 
 }  // namespace
-
-#ifdef ENABLE_OCCT
 
 TEST_CASE("STEP export/import round-trip preserves dimensions, manifoldness, and planar faces",
           "[io][step]")
@@ -213,4 +215,4 @@ TEST_CASE("STEP importer automatically converts INCH source units to millimeters
   CHECK(bb.sizes().z() == Catch::Approx(25.4).margin(0.05));
 }
 
-#endif  // ENABLE_OCCT
+#endif  // defined(ENABLE_OCCT) && defined(ENABLE_MANIFOLD)
