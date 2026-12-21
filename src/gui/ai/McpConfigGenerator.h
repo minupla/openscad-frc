@@ -62,12 +62,10 @@ std::string buildCloudflaredCommand(uint16_t http_port);
 std::string mergeClaudeDesktopConfigJson(const std::string& existing_json,
                                          const nlohmann::json& server_entry,
                                          std::string *error = nullptr);
-bool installClaudeDesktopConfig(const std::filesystem::path& config_path,
-                                const McpToolchainPaths& tc, McpServerMode mode,
-                                std::string *error = nullptr);
+bool installClaudeDesktopConfig(const std::filesystem::path& config_path, const McpToolchainPaths& tc,
+                                McpServerMode mode, std::string *error = nullptr);
 
-std::string mergeCodexTomlConfig(const std::string& existing_toml,
-                                 const std::string& section_toml);
+std::string mergeCodexTomlConfig(const std::string& existing_toml, const std::string& section_toml);
 bool installCodexConfig(const std::filesystem::path& config_path, const McpToolchainPaths& tc,
                         McpServerMode mode, std::string *error = nullptr);
 

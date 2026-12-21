@@ -1,0 +1,30 @@
+---
+description: OpenSCAD FRC CAD workflow, MCP tools, and codebase contribution rules
+globs:
+  - "**/*.scad"
+  - "**/*.step"
+  - "**/*.stp"
+  - "src/**"
+  - "antigravity-plugin/**"
+alwaysApply: true
+---
+
+# OpenSCAD FRC Rules
+
+See `AGENTS.md` at the repository root for full details.
+
+## FRC CAD & OpenSCAD
+- Prefer `openscad_frc_mcp` tools over repeated `openscad` CLI subprocesses.
+- Work in millimeters (`frc_in(...)` / `frc_ft(...)` for imperial specs) and reuse bundled COTS hardware via `include <frc/all.scad>`.
+- Wrap physical parts and COTS assemblies in `part("name", material=..., process=..., thickness=..., infill=..., mass_g=..., vendor=...)`.
+- Run `inspect_geometry` (`is_manifold`, `degenerate_triangles`, `grounded`) before exporting any part.
+- Run `check_interference`, `check_frame_perimeter`, and `generate_bom` before finalizing multi-part assemblies.
+- Use `export_cnc_plates` (not manual `projection()`) for `process="cnc"` layered DXFs/SVGs.
+- Visually inspect `render_views` (`mode="preview"` / `"studio"`) or `render_cinema` (Blender Cycles) PNGs before presenting designs.
+
+## Codebase Rules
+- Format C++ with `clang-format` matching `.clang-format` (`./scripts/beautify.sh --check`).
+- Guard `part()` unit tests with `Feature::ExperimentalPart.is_enabled()`.
+- Keep `GuiMcpServer` strictly loopback-only (`127.0.0.1`) with Host/Origin checks and reserved-port guards (`18789`, `18790`, `11434`).
+- Keep plugin Python scripts stdlib-only and free of hardcoded local paths; preserve `server/external_cad_bridge.py` on sync/install.
+- Never commit secrets or personal paths, and never push to upstream `openscad/openscad` unprompted.

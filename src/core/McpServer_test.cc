@@ -218,6 +218,18 @@ TEST_CASE("McpSession handles JSON-RPC tools, caching, diagnostics, params, and 
     {"params", nlohmann::json::object()},
   });
   CHECK(initResp["result"]["serverInfo"]["name"] == "openscad");
+  CHECK(initResp["result"]["protocolVersion"] == "2024-11-05");
+  REQUIRE(initResp["result"].contains("instructions"));
+  CHECK(initResp["result"]["instructions"].is_string());
+  CHECK(!initResp["result"]["instructions"].get<std::string>().empty());
+
+  const auto init2025 = session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 101},
+    {"method", "initialize"},
+    {"params", {{"protocolVersion", "2025-03-26"}}},
+  });
+  CHECK(init2025["result"]["protocolVersion"] == "2025-03-26");
 
   const auto notifResp = session.handleJsonRpc({
     {"jsonrpc", "2.0"},

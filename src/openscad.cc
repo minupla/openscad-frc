@@ -1210,10 +1210,10 @@ int openscad_main(int argc, char **argv)
       ? boost::algorithm::to_lower_copy(vm["studio-backdrop"].as<std::string>())
       : std::string("studio_dark");
   if (studioMode && !StudioRenderOptions::isValidBackdrop(studioBackdrop)) {
-    LOG(
-      message_group::Error,
-      "Unknown --studio-backdrop '%1$s'. Use studio_dark, studio_light, studio_crimson, rebels_red, or transparent.",
-      studioBackdrop.c_str());
+    LOG(message_group::Error,
+        "Unknown --studio-backdrop '%1$s'. Use studio_dark, studio_light, studio_crimson, rebels_red, "
+        "or transparent.",
+        studioBackdrop.c_str());
     return 1;
   }
   if (vm.count("view")) {

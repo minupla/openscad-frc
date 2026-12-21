@@ -98,8 +98,8 @@ QLabel *makeStatusValue(const std::string& path, const QString& missingMsg, QWid
     lbl->setText(QStringLiteral("<span style='color:#22a06b;'>&#10004;</span> %1")
                    .arg(QString::fromStdString(path).toHtmlEscaped()));
   } else {
-    lbl->setText(QStringLiteral("<span style='color:#cf6d17;'>&#9888;</span> %1")
-                   .arg(missingMsg.toHtmlEscaped()));
+    lbl->setText(
+      QStringLiteral("<span style='color:#cf6d17;'>&#9888;</span> %1").arg(missingMsg.toHtmlEscaped()));
   }
   return lbl;
 }
@@ -152,16 +152,16 @@ McpSetupDialog::McpSetupDialog(MainWindow *main_window, QWidget *parent)
   auto *tcBox = new QGroupBox(_("Detected Toolchain & Server Mode"), this);
   auto *tcForm = new QFormLayout(tcBox);
   tcForm->addRow(_("OpenSCAD Binary:"), makeStatusValue(tc_.openscad_bin, _("Not found"), tcBox));
-  tcForm->addRow(_("Python:"),
-                 makeStatusValue(tc_.python_bin,
-                                 _("Not found (needed for 3D viewer, Cinema & HTTP bridge)"), tcBox));
+  tcForm->addRow(
+    _("Python:"),
+    makeStatusValue(tc_.python_bin, _("Not found (needed for 3D viewer, Cinema & HTTP bridge)"), tcBox));
   tcForm->addRow(_("MCP Launcher:"),
                  makeStatusValue(tc_.launcher_script,
                                  _("Not found (native openscad --mcp mode still works)"), tcBox));
-  tcForm->addRow(_("Blender Cycles:"),
-                 makeStatusValue(tc_.blender_bin,
-                                 _("Optional — install Blender or set BLENDER_EXE for Cinema renders"),
-                                 tcBox));
+  tcForm->addRow(
+    _("Blender Cycles:"),
+    makeStatusValue(tc_.blender_bin,
+                    _("Optional — install Blender or set BLENDER_EXE for Cinema renders"), tcBox));
 
   modeCombo_ = new QComboBox(tcBox);
   modeCombo_->addItem(_("Full MCP Suite (Python Launcher — CAD + Cinema + Live GUI + 3D Viewer)"),
@@ -191,9 +191,8 @@ McpSetupDialog::McpSetupDialog(MainWindow *main_window, QWidget *parent)
     v->addWidget(info);
 
     const QString targetDir = QString::fromStdString(antigravityPluginInstallDir().generic_string());
-    auto *pathLbl = new QLabel(QString(_("Target directory: ")) +
-                                 QStringLiteral("<code>%1</code>").arg(targetDir),
-                               page);
+    auto *pathLbl = new QLabel(
+      QString(_("Target directory: ")) + QStringLiteral("<code>%1</code>").arg(targetDir), page);
     pathLbl->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(pathLbl);
 
@@ -231,8 +230,9 @@ McpSetupDialog::McpSetupDialog(MainWindow *main_window, QWidget *parent)
     auto *v = new QVBoxLayout(page);
 
     auto *deskLbl = new QLabel(
-      QString(_("<b>Claude Desktop</b> — merges <code>openscad_frc_mcp</code> into "
-                "<code>%1</code> without overwriting other servers (a <code>.bak</code> backup is created)."))
+      QString(
+        _("<b>Claude Desktop</b> — merges <code>openscad_frc_mcp</code> into "
+          "<code>%1</code> without overwriting other servers (a <code>.bak</code> backup is created)."))
         .arg(QString::fromStdString(claudeDesktopConfigPath().generic_string()).toHtmlEscaped()),
       page);
     deskLbl->setWordWrap(true);
@@ -276,10 +276,11 @@ McpSetupDialog::McpSetupDialog(MainWindow *main_window, QWidget *parent)
 
     auto *codexBox = new QGroupBox(_("ChatGPT Desktop / OpenAI Codex CLI (Local Stdio MCP)"), page);
     auto *cv = new QVBoxLayout(codexBox);
-    auto *codexInfo = new QLabel(
-      QString(_("Merges <code>[mcp_servers.openscad_frc]</code> into <code>%1</code> (with <code>.bak</code> backup)."))
-        .arg(QString::fromStdString(codexConfigPath().generic_string()).toHtmlEscaped()),
-      codexBox);
+    auto *codexInfo =
+      new QLabel(QString(_("Merges <code>[mcp_servers.openscad_frc]</code> into <code>%1</code> (with "
+                           "<code>.bak</code> backup)."))
+                   .arg(QString::fromStdString(codexConfigPath().generic_string()).toHtmlEscaped()),
+                 codexBox);
     codexInfo->setWordWrap(true);
     codexInfo->setTextInteractionFlags(Qt::TextSelectableByMouse);
     cv->addWidget(codexInfo);
@@ -412,7 +413,8 @@ void McpSetupDialog::refreshServerStatus()
   const QString url = QStringLiteral("http://127.0.0.1:%1/mcp").arg(port);
   if (running) {
     serverStatusLabel_->setText(
-      QStringLiteral("<span style='color:#22a06b;'><b>&#9679; Running</b></span> &mdash; <code>%1</code>")
+      QStringLiteral(
+        "<span style='color:#22a06b;'><b>&#9679; Running</b></span> &mdash; <code>%1</code>")
         .arg(url));
     serverToggleBtn_->setText(_("Stop Server"));
     serverPortSpin_->setEnabled(false);
@@ -514,8 +516,8 @@ void McpSetupDialog::onToggleServerClicked()
 
 void McpSetupDialog::onCopyLiveUrlClicked()
 {
-  const uint16_t port =
-    mw_ && mw_->isLiveMcpRunning() ? mw_->liveMcpPort() : static_cast<uint16_t>(serverPortSpin_->value());
+  const uint16_t port = mw_ && mw_->isLiveMcpRunning() ? mw_->liveMcpPort()
+                                                       : static_cast<uint16_t>(serverPortSpin_->value());
   copyTextToClipboard(QStringLiteral("http://127.0.0.1:%1/mcp").arg(port), _("Live MCP URL"));
 }
 
@@ -547,8 +549,9 @@ void McpSetupDialog::onInstallAntigravityClicked()
   refreshAllPreviews();
   QMessageBox::information(
     this, _("Antigravity Plugin Installed"),
-    QString(_("Installed/synced OpenSCAD FRC plugin to:\n%1\n\nExisting server/external_cad_bridge.py was "
-              "preserved. Restart or reload Antigravity plugins to pick up changes."))
+    QString(
+      _("Installed/synced OpenSCAD FRC plugin to:\n%1\n\nExisting server/external_cad_bridge.py was "
+        "preserved. Restart or reload Antigravity plugins to pick up changes."))
       .arg(QString::fromStdString(target.generic_string())));
 }
 
@@ -585,8 +588,9 @@ void McpSetupDialog::onInstallCodexClicked()
   }
   QMessageBox::information(
     this, _("Codex Configured"),
-    QString(_("Updated:\n%1\n\nOther MCP servers were preserved (backup saved as .bak).\nRestart Codex / "
-              "ChatGPT Desktop to activate openscad_frc."))
+    QString(
+      _("Updated:\n%1\n\nOther MCP servers were preserved (backup saved as .bak).\nRestart Codex / "
+        "ChatGPT Desktop to activate openscad_frc."))
       .arg(QString::fromStdString(cfgPath.generic_string())));
 }
 

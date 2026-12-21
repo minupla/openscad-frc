@@ -93,8 +93,7 @@ std::string quoteShellArg(const std::string& arg)
 bool isValidPluginDir(const fs::path& dir)
 {
   std::error_code ec;
-  return fs::is_directory(dir, ec) &&
-         fs::is_regular_file(dir / "plugin.json", ec) &&
+  return fs::is_directory(dir, ec) && fs::is_regular_file(dir / "plugin.json", ec) &&
          fs::is_regular_file(dir / "server" / "openscad_mcp_launcher.py", ec);
 }
 
@@ -109,7 +108,8 @@ std::string findNewestBlenderInDir(const fs::path& root)
   for (; !ec && it != end; it.increment(ec)) {
     if (it->is_regular_file(ec)) {
       const std::string fname = it->path().filename().string();
-      if (QString::fromStdString(fname).compare(QStringLiteral("blender.exe"), Qt::CaseInsensitive) == 0) {
+      if (QString::fromStdString(fname).compare(QStringLiteral("blender.exe"), Qt::CaseInsensitive) ==
+          0) {
         matches.push_back(it->path());
       }
     }
@@ -202,7 +202,9 @@ bool writeTextFileWithBackup(const fs::path& path, const std::string& content, s
   if (!path.parent_path().empty()) {
     fs::create_directories(path.parent_path(), ec);
     if (ec) {
-      if (error) *error = "Failed to create directory: " + path.parent_path().string() + " (" + ec.message() + ")";
+      if (error)
+        *error =
+          "Failed to create directory: " + path.parent_path().string() + " (" + ec.message() + ")";
       return false;
     }
   }
@@ -229,7 +231,8 @@ bool writeTextFileWithBackup(const fs::path& path, const std::string& content, s
 std::string trimRightNewlines(const std::string& s)
 {
   size_t end = s.size();
-  while (end > 0 && (s[end - 1] == '\r' || s[end - 1] == '\n' || s[end - 1] == ' ' || s[end - 1] == '\t')) {
+  while (end > 0 &&
+         (s[end - 1] == '\r' || s[end - 1] == '\n' || s[end - 1] == ' ' || s[end - 1] == '\t')) {
     --end;
   }
   return s.substr(0, end);
@@ -436,8 +439,8 @@ std::string buildHttpBridgeCommand(const McpToolchainPaths& tc, uint16_t http_po
                                    const std::string& token)
 {
   const std::string py = tc.python_bin.empty() ? "python" : normalizeForwardSlashes(tc.python_bin);
-  const std::string script =
-    tc.launcher_script.empty() ? "openscad_mcp_launcher.py" : normalizeForwardSlashes(tc.launcher_script);
+  const std::string script = tc.launcher_script.empty() ? "openscad_mcp_launcher.py"
+                                                        : normalizeForwardSlashes(tc.launcher_script);
   std::ostringstream oss;
   oss << quoteShellArg(py) << " " << quoteShellArg(script) << " --http --port " << http_port;
   if (!token.empty()) {
@@ -489,8 +492,7 @@ bool installClaudeDesktopConfig(const fs::path& config_path, const McpToolchainP
   return writeTextFileWithBackup(config_path, merged, error);
 }
 
-std::string mergeCodexTomlConfig(const std::string& existing_toml,
-                                 const std::string& section_toml)
+std::string mergeCodexTomlConfig(const std::string& existing_toml, const std::string& section_toml)
 {
   std::istringstream iss(existing_toml);
   std::vector<std::string> keptLines;
@@ -502,8 +504,7 @@ std::string mergeCodexTomlConfig(const std::string& existing_toml,
     if (!raw.empty() && raw.back() == '\r') raw.pop_back();
     std::string header;
     if (isTomlSectionHeaderLine(raw, header)) {
-      if (header == "mcp_servers.openscad_frc" ||
-          header.rfind("mcp_servers.openscad_frc.", 0) == 0) {
+      if (header == "mcp_servers.openscad_frc" || header.rfind("mcp_servers.openscad_frc.", 0) == 0) {
         skipping = true;
         continue;
       }
@@ -526,8 +527,8 @@ std::string mergeCodexTomlConfig(const std::string& existing_toml,
   return prefix + "\n\n" + section + "\n";
 }
 
-bool installCodexConfig(const fs::path& config_path, const McpToolchainPaths& tc,
-                        McpServerMode mode, std::string *error)
+bool installCodexConfig(const fs::path& config_path, const McpToolchainPaths& tc, McpServerMode mode,
+                        std::string *error)
 {
   std::string existing;
   std::error_code ec;
@@ -538,8 +539,7 @@ bool installCodexConfig(const fs::path& config_path, const McpToolchainPaths& tc
   return writeTextFileWithBackup(config_path, merged, error);
 }
 
-bool installAntigravityPlugin(const fs::path& source_plugin_dir,
-                              const fs::path& target_plugin_dir,
+bool installAntigravityPlugin(const fs::path& source_plugin_dir, const fs::path& target_plugin_dir,
                               const std::string& openscad_bin, std::string *error)
 {
   std::error_code ec;
@@ -557,8 +557,9 @@ bool installAntigravityPlugin(const fs::path& source_plugin_dir,
   if (!sameDir) {
     fs::create_directories(target_plugin_dir, ec);
     if (ec) {
-      if (error) *error = "Failed to create plugin target directory: " + target_plugin_dir.string() +
-                          " (" + ec.message() + ")";
+      if (error)
+        *error = "Failed to create plugin target directory: " + target_plugin_dir.string() + " (" +
+                 ec.message() + ")";
       return false;
     }
 
@@ -590,8 +591,7 @@ bool installAntigravityPlugin(const fs::path& source_plugin_dir,
         }
       } else if (it->is_regular_file(ec)) {
         // Preserve any user-installed external_cad_bridge.py in the target directory.
-        if (rel.generic_string() == "server/external_cad_bridge.py" &&
-            fs::is_regular_file(dest, ec)) {
+        if (rel.generic_string() == "server/external_cad_bridge.py" && fs::is_regular_file(dest, ec)) {
           continue;
         }
         fs::create_directories(dest.parent_path(), ec);

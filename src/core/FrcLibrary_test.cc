@@ -39,8 +39,10 @@ nlohmann::json parseToolJson(const nlohmann::json& rpcResp)
 
 }  // namespace
 
-TEST_CASE("Bundled libraries/frc modules resolve automatically and generate manifold geometry, BOMs, and CNC DXFs",
-          "[frc_lib][mcp]")
+TEST_CASE(
+  "Bundled libraries/frc modules resolve automatically and generate manifold geometry, BOMs, and CNC "
+  "DXFs",
+  "[frc_lib][mcp]")
 {
   ensureFrcLibTestEnv();
 
@@ -59,7 +61,8 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
   // 1) Custom shooter plate using patterns & motor mount cutouts + COTS hardware + Rebels parts
   const std::string asmSrc =
     "include <frc/all.scad>\n"
-    "part(\"Shooter Side Plate\", material = \"6061-Al\", process = \"cnc\", thickness = FRC_PLATE_1_8)\n"
+    "part(\"Shooter Side Plate\", material = \"6061-Al\", process = \"cnc\", thickness = "
+    "FRC_PLATE_1_8)\n"
     "  linear_extrude(height = FRC_PLATE_1_8, convexity = 10)\n"
     "    difference() {\n"
     "      frc_rounded_rect_2d(frc_in(10), frc_in(5), r = 6.35, center = true);\n"
@@ -82,14 +85,18 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
     "translate([0, -250, 0]) frc_bumper_segment(length = frc_in(24), alliance = \"red\");\n";
 
   const auto val = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/call"},
+    {"jsonrpc", "2.0"},
+    {"id", 1},
+    {"method", "tools/call"},
     {"params", {{"name", "validate_scad"}, {"arguments", {{"source", asmSrc}}}}},
   }));
   CHECK(val["valid"] == true);
   CHECK(val["diagnostics"].empty());
 
   const auto insp = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 2}, {"method", "tools/call"},
+    {"jsonrpc", "2.0"},
+    {"id", 2},
+    {"method", "tools/call"},
     {"params", {{"name", "inspect_geometry"}, {"arguments", {{"source", asmSrc}}}}},
   }));
   REQUIRE(insp["ok"] == true);
@@ -97,7 +104,9 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
   CHECK(insp["metrics"]["volume_mm3"].get<double>() > 100000.0);
 
   const auto bom = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 3}, {"method", "tools/call"},
+    {"jsonrpc", "2.0"},
+    {"id", 3},
+    {"method", "tools/call"},
     {"params", {{"name", "generate_bom"}, {"arguments", {{"source", asmSrc}}}}},
   }));
   REQUIRE(bom["ok"] == true);
@@ -126,7 +135,9 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
     "translate([60, -80, 0]) frc_blind_rivet();\n";
 
   const auto inspUse = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 4}, {"method", "tools/call"},
+    {"jsonrpc", "2.0"},
+    {"id", 4},
+    {"method", "tools/call"},
     {"params", {{"name", "inspect_geometry"}, {"arguments", {{"source", useSrc}}}}},
   }));
   REQUIRE(inspUse["ok"] == true);
@@ -136,18 +147,23 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
   // 3) Verify CNC plate DXF/SVG export from a bundled FRC gusset
   const fs::path dxfDir = tmpDir / "cnc";
   const auto cnc = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 5}, {"method", "tools/call"},
-    {"params", {{"name", "export_cnc_plates"},
-                {"arguments", {{"source", "use <frc/tubing.scad>\nfrc_gusset_plate(\"T\");"},
-                               {"out_dir", dxfDir.generic_string()},
-                               {"export_svg", true}}}}},
+    {"jsonrpc", "2.0"},
+    {"id", 5},
+    {"method", "tools/call"},
+    {"params",
+     {{"name", "export_cnc_plates"},
+      {"arguments",
+       {{"source", "use <frc/tubing.scad>\nfrc_gusset_plate(\"T\");"},
+        {"out_dir", dxfDir.generic_string()},
+        {"export_svg", true}}}}},
   }));
   REQUIRE(cnc["ok"] == true);
   CHECK(cnc["count"] == 1);
   REQUIRE(cnc["plates"].is_array());
   CHECK(cnc["plates"].size() == 1);
 
-  // 4) Batch B accuracy checks: REV PDH dims/mass, Kraken X44 mount, Flanged bearing flange, Box tube process="stock", 45_angle gusset
+  // 4) Batch B accuracy checks: REV PDH dims/mass, Kraken X44 mount, Flanged bearing flange, Box tube
+  // process="stock", 45_angle gusset
   const std::string accSrc =
     "include <frc/all.scad>\n"
     "frc_rev_pdh();\n"
@@ -155,9 +171,12 @@ TEST_CASE("Bundled libraries/frc modules resolve automatically and generate mani
     "translate([0, 200, 0]) frc_flanged_hex_bearing();\n"
     "translate([100, 200, 0]) frc_box_tube(\"2x1\", length=100);\n"
     "translate([200, 200, 0]) frc_gusset_plate(\"45_angle\");\n"
-    "translate([0, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); frc_kraken_x44_mount_2d(); }\n";
+    "translate([0, -200, 0]) linear_extrude(3) difference() { square([60, 60], center=true); "
+    "frc_kraken_x44_mount_2d(); }\n";
   const auto accBom = parseToolJson(session.handleJsonRpc({
-    {"jsonrpc", "2.0"}, {"id", 6}, {"method", "tools/call"},
+    {"jsonrpc", "2.0"},
+    {"id", 6},
+    {"method", "tools/call"},
     {"params", {{"name", "generate_bom"}, {"arguments", {{"source", accSrc}}}}},
   }));
   REQUIRE(accBom["ok"] == true);
