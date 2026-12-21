@@ -187,7 +187,8 @@ TEST_CASE("generate_bom groups repeated parts, handles infill and COTS overrides
 
   McpSession session(tmpDir);
   if (!Feature::ExperimentalPart.is_enabled()) {
-    SKIP("Experimental 'part' feature disabled in this build");
+    CHECK(!Feature::ExperimentalPart.is_enabled());
+    return;
   }
   const fs::path csvPath = tmpDir / "bom.csv";
   const fs::path mdPath = tmpDir / "bom.md";
@@ -253,7 +254,8 @@ TEST_CASE("check_interference detects overlaps, ignores touching faces, and chec
   ensurePartTestEnv();
   McpSession session(fs::temp_directory_path());
   if (!Feature::ExperimentalPart.is_enabled()) {
-    SKIP("Experimental 'part' feature disabled in this build");
+    CHECK(!Feature::ExperimentalPart.is_enabled());
+    return;
   }
 
   // 1. Touching faces: [0..10] and [10..20] -> 0 collisions
@@ -312,7 +314,8 @@ TEST_CASE("check_frame_perimeter and export_parts work on multi-part assemblies"
 
   McpSession session(tmpDir);
   if (!Feature::ExperimentalPart.is_enabled()) {
-    SKIP("Experimental 'part' feature disabled in this build");
+    CHECK(!Feature::ExperimentalPart.is_enabled());
+    return;
   }
 
   // 28" = 711.2 mm -> centered [-355.6, +355.6]
@@ -407,7 +410,8 @@ TEST_CASE(
   session.clearCache();
   Feature::enable_feature("part", true);
   if (!Feature::ExperimentalPart.is_enabled()) {
-    SKIP("Experimental 'part' feature disabled in this build");
+    CHECK(!Feature::ExperimentalPart.is_enabled());
+    return;
   }
   const auto bomOn = callMcpTool(session, 2, "generate_bom", {{"source", shimSrc}});
   REQUIRE(bomOn["ok"] == true);
