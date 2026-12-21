@@ -9,6 +9,7 @@ on:
 
 jobs:
   assign:
+    if: github.repository == 'openscad/openscad'
     permissions:
       issues: write
     runs-on: ubuntu-latest

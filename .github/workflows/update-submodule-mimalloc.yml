@@ -13,6 +13,7 @@ env:
 
 jobs:
   check-and-update-submodule:
+    if: github.repository == 'openscad/openscad'
     runs-on: ubuntu-latest
     permissions:
       contents: write
