@@ -123,8 +123,8 @@ TEST_CASE("GuiMcpServer enforces loopback Host/Origin checks and handles JSON-RP
                               "\r\nOrigin: http://127.0.0.1:3000\r\n\r\n";
     const std::string respOk = sendLoopbackHttp(port, optOk);
     CHECK_THAT(respOk, Catch::Matchers::ContainsSubstring("204 No Content"));
-    CHECK_THAT(respOk, Catch::Matchers::ContainsSubstring(
-                         "Access-Control-Allow-Origin: http://127.0.0.1:3000"));
+    CHECK_THAT(respOk,
+               Catch::Matchers::ContainsSubstring("Access-Control-Allow-Origin: http://127.0.0.1:3000"));
     CHECK_THAT(respOk,
                Catch::Matchers::ContainsSubstring("Access-Control-Allow-Methods: POST, OPTIONS"));
 
@@ -160,6 +160,9 @@ TEST_CASE("GuiMcpServer enforces loopback Host/Origin checks and handles JSON-RP
   });
   CHECK(initResp["result"]["serverInfo"]["name"] == "openscad-gui");
   CHECK(initResp["result"]["protocolVersion"] == "2024-11-05");
+  REQUIRE(initResp["result"].contains("instructions"));
+  CHECK(initResp["result"]["instructions"].is_string());
+  CHECK(!initResp["result"]["instructions"].get<std::string>().empty());
 
   const auto init2025 = server.handleJsonRpc({
     {"jsonrpc", "2.0"},

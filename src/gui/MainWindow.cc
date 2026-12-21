@@ -345,7 +345,8 @@ MainWindow::MainWindow(const QStringList& filenames) : rubberBandManager(this)
   if (mcpPort == 0) {
     const QSettingsCached settings;
     if (settings.value("mcp/autoStartLiveServer", false).toBool()) {
-      const unsigned int savedPort = settings.value("mcp/liveServerPort", GuiMcpServer::DEFAULT_PORT).toUInt();
+      const unsigned int savedPort =
+        settings.value("mcp/liveServerPort", GuiMcpServer::DEFAULT_PORT).toUInt();
       if (savedPort > 0 && savedPort <= 65535) {
         mcpPort = static_cast<uint16_t>(savedPort);
       }
@@ -1566,8 +1567,8 @@ void MainWindow::on_fileActionExportCinemaRender_triggered()
   } else {
     defaultPath = QStringLiteral("cinema_render.png");
   }
-  const QString savePath = QFileDialog::getSaveFileName(this, _("Save Cinema Render"), defaultPath,
-                                                        _("PNG Images (*.png)"));
+  const QString savePath =
+    QFileDialog::getSaveFileName(this, _("Save Cinema Render"), defaultPath, _("PNG Images (*.png)"));
   if (savePath.isEmpty()) return;
 
   // Resolve SCAD source file (write temp copy if dirty or untitled so relative includes still work)
@@ -1664,7 +1665,7 @@ void MainWindow::on_fileActionExportCinemaRender_triggered()
 
   connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
           [this, proc, progress, tempScadPath, tempViewsPath, savePath](int exitCode,
-                                                                       QProcess::ExitStatus status) {
+                                                                        QProcess::ExitStatus status) {
             const QByteArray stdoutData = proc->readAllStandardOutput();
             const QByteArray stderrData = proc->readAllStandardError();
             const bool canceled = progress->wasCanceled();

@@ -673,11 +673,10 @@ bool writeSvgPreview(const std::vector<DxfLayer>& layers, const fs::path& svgPat
   if (!ofs.is_open()) return false;
 
   ofs << std::fixed << std::setprecision(4);
-  ofs << "<svg xmlns=\"http://www.w3.org/2000/svg\" "
-      << "width=\"" << (spanX + 2.0 * pad) << unitSuffix << "\" "
-      << "height=\"" << (spanY + 2.0 * pad) << unitSuffix << "\" "
-      << "viewBox=\"" << (xMin - pad) << " " << (yMin - pad) << " " << (spanX + 2.0 * pad) << " "
-      << (spanY + 2.0 * pad) << "\">\n";
+  ofs << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << "width=\"" << (spanX + 2.0 * pad) << unitSuffix
+      << "\" " << "height=\"" << (spanY + 2.0 * pad) << unitSuffix << "\" " << "viewBox=\""
+      << (xMin - pad) << " " << (yMin - pad) << " " << (spanX + 2.0 * pad) << " " << (spanY + 2.0 * pad)
+      << "\">\n";
   ofs << "  <rect x=\"" << (xMin - pad) << "\" y=\"" << (yMin - pad) << "\" width=\""
       << (spanX + 2.0 * pad) << "\" height=\"" << (spanY + 2.0 * pad) << "\" fill=\"#ffffff\"/>\n";
 

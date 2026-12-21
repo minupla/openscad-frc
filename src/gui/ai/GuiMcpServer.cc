@@ -394,7 +394,8 @@ nlohmann::json GuiMcpServer::handleJsonRpc(const nlohmann::json& req)
   if (method == "initialize") {
     std::string negotiatedVersion = "2024-11-05";
     const auto params = req.value("params", nlohmann::json::object());
-    if (params.is_object() && params.contains("protocolVersion") && params["protocolVersion"].is_string()) {
+    if (params.is_object() && params.contains("protocolVersion") &&
+        params["protocolVersion"].is_string()) {
       const std::string requested = params["protocolVersion"].get<std::string>();
       if (requested == "2024-11-05" || requested == "2025-03-26" || requested == "2025-06-18") {
         negotiatedVersion = requested;
@@ -406,7 +407,13 @@ nlohmann::json GuiMcpServer::handleJsonRpc(const nlohmann::json& req)
       {"result",
        {{"protocolVersion", negotiatedVersion},
         {"capabilities", {{"tools", nlohmann::json::object()}}},
-        {"serverInfo", {{"name", "openscad-gui"}, {"version", openscad_versionnumber}}}}},
+        {"serverInfo", {{"name", "openscad-gui"}, {"version", openscad_versionnumber}}},
+        {"instructions",
+         "OpenSCAD FRC Live GUI rules: Inspect active editor state, errors, camera, and $t with "
+         "`get_gui_session` before editing. Use `apply_gui_source` to open files or update the "
+         "active buffer and trigger preview, `set_gui_camera` / `set_gui_animation_time` to frame "
+         "views or scrub $t via LeafVBOCache, `highlight_gui_part` to spotlight `part(\"<name>\")` "
+         "(pass `clear=true` afterward), and `capture_gui_viewport` to visually verify changes."}}},
     };
   }
   if (method == "tools/list") {

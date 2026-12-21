@@ -1962,10 +1962,29 @@ nlohmann::json McpSession::handleJsonRpc(const nlohmann::json& req)
   };
 
   if (method == "initialize") {
+    std::string negotiatedVersion = "2024-11-05";
+    if (params.is_object() && params.contains("protocolVersion") &&
+        params["protocolVersion"].is_string()) {
+      const std::string requested = params["protocolVersion"].get<std::string>();
+      if (requested == "2024-11-05" || requested == "2025-03-26" || requested == "2025-06-18") {
+        negotiatedVersion = requested;
+      }
+    }
     return makeOk({
-      {"protocolVersion", "2024-11-05"},
+      {"protocolVersion", negotiatedVersion},
       {"capabilities", {{"tools", nlohmann::json::object()}}},
       {"serverInfo", {{"name", "openscad"}, {"version", openscad_versionnumber}}},
+      {"instructions",
+       "OpenSCAD FRC CAD rules: Use millimeters internally (frc_in()/frc_ft() for imperial) and "
+       "reuse bundled COTS parts via `include <frc/all.scad>`. Wrap every physical part and COTS "
+       "item in `part(name, material=..., process=..., thickness=..., infill=..., mass_g=..., "
+       "vendor=...)`. Before exporting any part, call `inspect_geometry` to verify "
+       "`is_manifold == true`, `degenerate_triangles == 0`, and `grounded == true` (for 3D "
+       "prints). Before finalizing multi-part mechanisms, run `check_interference`, "
+       "`check_frame_perimeter`, and `generate_bom`. For `process=\"cnc\"` plates/gussets, use "
+       "`export_cnc_plates` (layered DXF/SVG) instead of manual `projection()`. Visually inspect "
+       "rendered PNGs from `render_views` (`mode=\"preview\"` or `mode=\"studio\"`) before "
+       "presenting results."},
     });
   }
   if (method == "ping") {

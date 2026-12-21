@@ -170,8 +170,9 @@ TEST_CASE("McpConfigGenerator installs Antigravity plugin preserving external br
   const fs::path dst = tempRoot / "dst_plugin";
 
   writeFile(src / "plugin.json", R"({"name":"openscad-frc","version":"1.2.0"})");
-  writeFile(src / "mcp_config.json",
-            R"({"mcpServers":{"openscad_frc_mcp":{"command":"python","args":["${PLUGIN_ROOT}/server/openscad_mcp_launcher.py"]}}})");
+  writeFile(
+    src / "mcp_config.json",
+    R"({"mcpServers":{"openscad_frc_mcp":{"command":"python","args":["${PLUGIN_ROOT}/server/openscad_mcp_launcher.py"]}}})");
   writeFile(src / "server" / "openscad_mcp_launcher.py", "# launcher\n");
   writeFile(src / "server" / "__pycache__" / "junk.cpython-312.pyc", "pyc");
   writeFile(src / "server" / "external_cad_bridge.py", "# template\n");

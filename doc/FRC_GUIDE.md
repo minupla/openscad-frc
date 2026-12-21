@@ -122,6 +122,10 @@ Open **Window → Connect AI Assistants (MCP Setup)...** in the desktop GUI to i
 - **Full MCP Suite (Python Launcher)**: Runs `antigravity-plugin/openscad-frc/server/openscad_mcp_launcher.py` (stdlib-only Python) wrapping `openscad --mcp` plus the 3D Viewer sidecar, Cycles Cinema renderer, and Live GUI bridge.
 - **Native Binary Only**: Runs `openscad --mcp` directly with zero Python dependency.
 
+### AI Assistant Rules & `initialize.instructions`
+- Repository-level rule files are included for all major assistants: `AGENTS.md` (canonical cross-agent rules), `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/openscad-frc.mdc`, and `antigravity-plugin/openscad-frc/rules/AGENTS.md`.
+- Every MCP server (`openscad --mcp`, `GuiMcpServer`, and `openscad_mcp_launcher.py`) also returns concise CAD workflow rules in `initialize.result.instructions` so connected bots automatically follow FRC conventions (`libraries/frc/`, `part()`, `inspect_geometry`, `check_interference`, `check_frame_perimeter`, `generate_bom`, `export_cnc_plates`, and visual render inspection).
+
 ### Security Model
 - The desktop GUI MCP server (`Window → Enable Live MCP Server (127.0.0.1:27183)` or `--gui-mcp-port=<port>`) binds **exclusively to `127.0.0.1`**, validates `Host` and `Origin` headers to prevent DNS rebinding and cross-origin browser attacks, and refuses reserved local ports (`18789`, `18790`, `11434`).
 - `openscad_mcp_launcher.py --http` enforces constant-time **Bearer token** auth when `--http-token` is provided (recommended whenever tunneling over HTTPS), or strict loopback `Host`/`Origin` enforcement when no token is set.

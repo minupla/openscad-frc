@@ -1000,6 +1000,20 @@ class Multiplexer:
             caps["resources"] = {}
             res["capabilities"] = caps
             res["serverInfo"] = {"name": "openscad_frc_mcp", "version": "1.3.0"}
+            res["instructions"] = (
+                "OpenSCAD FRC MCP rules: Prefer these MCP tools over repeated `openscad` CLI calls. "
+                "Model in millimeters (`frc_in()`/`frc_ft()` for imperial) and reuse bundled COTS "
+                "parts via `include <frc/all.scad>`. Wrap physical parts and COTS hardware in "
+                "`part(name, material=..., process=..., thickness=..., infill=..., mass_g=..., "
+                "vendor=...)`. Verify `is_manifold == true`, `degenerate_triangles == 0`, and "
+                "`grounded == true` (for 3D prints) with `inspect_geometry` before export. Run "
+                "`check_interference`, `check_frame_perimeter`, and `generate_bom` before finalizing "
+                "assemblies. Use `export_cnc_plates` (not manual `projection()`) for `process=\"cnc\"` "
+                "layered DXF/SVG outputs. Visually inspect `render_views` (`preview`/`studio`) or "
+                "`render_cinema` (Blender Cycles) PNGs before presenting designs. Use `open_3d_viewer` "
+                "for interactive inspection and `gui_*` tools to sync with the live desktop GUI "
+                "(127.0.0.1:27183/mcp)."
+            )
             return {"jsonrpc": "2.0", "id": rid, "result": res}
 
         if method == "ping":
