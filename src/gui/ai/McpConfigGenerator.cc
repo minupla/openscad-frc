@@ -98,6 +98,7 @@ bool isValidPluginDir(const fs::path& dir)
          fs::is_regular_file(dir / "server" / "openscad_mcp_launcher.py", ec);
 }
 
+#ifdef _WIN32
 std::string findNewestBlenderInDir(const fs::path& root)
 {
   std::error_code ec;
@@ -108,21 +109,16 @@ std::string findNewestBlenderInDir(const fs::path& root)
   for (; !ec && it != end; it.increment(ec)) {
     if (it->is_regular_file(ec)) {
       const std::string fname = it->path().filename().string();
-#ifdef _WIN32
       if (QString::fromStdString(fname).compare(QStringLiteral("blender.exe"), Qt::CaseInsensitive) == 0) {
         matches.push_back(it->path());
       }
-#else
-      if (fname == "blender" || fname == "Blender") {
-        matches.push_back(it->path());
-      }
-#endif
     }
   }
   if (matches.empty()) return {};
   std::sort(matches.begin(), matches.end(), std::greater<fs::path>());
   return matches.front().generic_string();
 }
+#endif
 
 std::string detectBlenderBinary()
 {

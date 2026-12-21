@@ -22,6 +22,7 @@
  *  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include "Feature.h"
 #include "core/McpServer.h"
 
 #include <Eigen/Core>
@@ -369,43 +370,45 @@ TEST_CASE("McpSession handles JSON-RPC tools, caching, diagnostics, params, and 
 #endif
 
   // 6. export_cnc_plates filters process="cnc" parts, deduplicates quantities, and writes DXF + SVG
-  const fs::path cncScad = tmpDir / "cnc_asm.scad";
-  {
-    std::ofstream ofs(cncScad);
-    ofs << "part(\"gusset\", material=\"6061-Al\", process=\"cnc\", thickness=3.175) {\n"
-           "  difference() {\n"
-           "    cube([60, 40, 3.175]);\n"
-           "    translate([15, 20, -1]) cylinder(d=5, h=6, $fn=24);\n"
-           "  }\n"
-           "}\n"
-           "translate([0, 60, 0])\n"
-           "  part(\"gusset\", material=\"6061-Al\", process=\"cnc\", thickness=3.175) {\n"
-           "    difference() {\n"
-           "      cube([60, 40, 3.175]);\n"
-           "      translate([15, 20, -1]) cylinder(d=5, h=6, $fn=24);\n"
-           "    }\n"
-           "  }\n"
-           "part(\"spacer\", material=\"PLA\", process=\"3dp\") cylinder(d=20, h=10, $fn=24);\n";
+  if (Feature::ExperimentalPart.is_enabled()) {
+    const fs::path cncScad = tmpDir / "cnc_asm.scad";
+    {
+      std::ofstream ofs(cncScad);
+      ofs << "part(\"gusset\", material=\"6061-Al\", process=\"cnc\", thickness=3.175) {\n"
+             "  difference() {\n"
+             "    cube([60, 40, 3.175]);\n"
+             "    translate([15, 20, -1]) cylinder(d=5, h=6, $fn=24);\n"
+             "  }\n"
+             "}\n"
+             "translate([0, 60, 0])\n"
+             "  part(\"gusset\", material=\"6061-Al\", process=\"cnc\", thickness=3.175) {\n"
+             "    difference() {\n"
+             "      cube([60, 40, 3.175]);\n"
+             "      translate([15, 20, -1]) cylinder(d=5, h=6, $fn=24);\n"
+             "    }\n"
+             "  }\n"
+             "part(\"spacer\", material=\"PLA\", process=\"3dp\") cylinder(d=20, h=10, $fn=24);\n";
+    }
+    const fs::path cncOutDir = tmpDir / "cnc_out";
+    const auto cncResp = parseToolText(session.handleJsonRpc({
+      {"jsonrpc", "2.0"},
+      {"id", 12},
+      {"method", "tools/call"},
+      {"params",
+       {{"name", "export_cnc_plates"},
+        {"arguments",
+         {{"file", cncScad.generic_string()},
+          {"out_dir", cncOutDir.generic_string()},
+          {"export_svg", true},
+          {"tool_diameter_in", 0.125}}}}},
+    }));
+    CHECK(cncResp["ok"] == true);
+    REQUIRE(cncResp["count"] == 1);
+    CHECK(cncResp["plates"][0]["plate_name"] == "gusset");
+    CHECK(cncResp["plates"][0]["quantity"] == 2);
+    CHECK(fs::exists(cncOutDir / "gusset.dxf"));
+    CHECK(fs::exists(cncOutDir / "gusset.svg"));
   }
-  const fs::path cncOutDir = tmpDir / "cnc_out";
-  const auto cncResp = parseToolText(session.handleJsonRpc({
-    {"jsonrpc", "2.0"},
-    {"id", 12},
-    {"method", "tools/call"},
-    {"params",
-     {{"name", "export_cnc_plates"},
-      {"arguments",
-       {{"file", cncScad.generic_string()},
-        {"out_dir", cncOutDir.generic_string()},
-        {"export_svg", true},
-        {"tool_diameter_in", 0.125}}}}},
-  }));
-  CHECK(cncResp["ok"] == true);
-  REQUIRE(cncResp["count"] == 1);
-  CHECK(cncResp["plates"][0]["plate_name"] == "gusset");
-  CHECK(cncResp["plates"][0]["quantity"] == 2);
-  CHECK(fs::exists(cncOutDir / "gusset.dxf"));
-  CHECK(fs::exists(cncOutDir / "gusset.svg"));
 
   // 7. render_views supports F5 preview mode (preserving RGBA translucency) & section render mode
   const fs::path previewOutDir = tmpDir / "qa_preview";

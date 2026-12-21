@@ -3,11 +3,13 @@ name: OpenSCAD FRC Builds & Releases
 on:
   push:
     branches:
+      - master
       - feat/frc-antigravity
     tags:
       - 'frc-v*'
   pull_request:
     branches:
+      - master
       - feat/frc-antigravity
   workflow_dispatch:
     inputs:
