@@ -55,7 +55,7 @@ bool StudioRenderOptions::isValidBackdrop(const std::string& b)
 {
   const std::string low = boost::algorithm::to_lower_copy(b);
   return low == "studio_dark" || low == "studio_light" || low == "studio_crimson" ||
-         low == "transparent";
+         low == "rebels_red" || low == "transparent";
 }
 
 bool StudioRenderOptions::isValidLighting(const std::string& l)
@@ -83,11 +83,15 @@ attribute vec3 barycentric;
 varying vec3 vBC;
 varying vec3 vEyePos;
 varying vec3 vEyeNormal;
+varying vec3 vObjPos;
+varying vec3 vObjNormal;
 varying vec4 vColor;
 void main(void) {
   vec4 eyePos = gl_ModelViewMatrix * gl_Vertex;
   vEyePos = eyePos.xyz;
   vEyeNormal = normalize(gl_NormalMatrix * gl_Normal);
+  vObjPos = gl_Vertex.xyz;
+  vObjNormal = gl_Normal;
   vColor = gl_Color;
   vBC = barycentric;
   gl_ClipVertex = eyePos;
@@ -101,95 +105,111 @@ uniform vec3 u_world_up_eye;
 uniform int u_lighting_preset;
 uniform float u_opacity_scale;
 uniform bool show_edges;
+uniform int u_render_pass;
+uniform int u_has_shadow_map;
+uniform sampler2D u_shadow_tex;
+uniform mat4 u_eye_to_shadow;
+uniform int u_has_refract_tex;
+uniform sampler2D u_opaque_color_tex;
+uniform vec2 u_viewport_size;
 varying vec3 vBC;
 varying vec3 vEyePos;
 varying vec3 vEyeNormal;
+varying vec3 vObjPos;
+varying vec3 vObjNormal;
 varying vec4 vColor;
-float edgeFactor() {
-  const float th = 1.414;
-  const float fade = 1.414;
-  vec3 d = fwidth(vBC);
-  vec3 a3 = smoothstep((th - fade) * d, th * d, vBC);
-  return min(min(a3.x, a3.y), a3.z);
-}
-vec3 acesToneMap(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
 void main(void) {
+  float alpha = vColor.a;
+  bool isGlass = (alpha < 0.96);
+  if (u_render_pass == 1 && isGlass) discard;
+  if (u_render_pass == 2 && !isGlass) discard;
+  if (u_render_pass == 3) {
+    if (isGlass) discard;
+    gl_FragColor = vec4(1.0);
+    return;
+  }
   vec3 N = normalize(vEyeNormal);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(-vEyePos);
-  vec3 U = normalize(u_world_up_eye);
-  float alpha = vColor.a;
-  bool isGlass = (alpha < 0.96);
-  vec3 albedo = vColor.rgb;
-  float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
-  float cmax = max(albedo.r, max(albedo.g, albedo.b));
-  float cmin = min(albedo.r, min(albedo.g, albedo.b));
-  float sat = (cmax - cmin) / max(cmax, 0.001);
-  bool isClearGlass = isGlass && (sat < 0.16) && (lum > 0.65);
-  float metallic = isGlass ? 0.05 : clamp((lum > 0.42 || sat > 0.45) ? 0.65 : 0.12, 0.0, 0.85);
-  float shininess = isGlass ? 180.0 : mix(22.0, 64.0, metallic);
-  float keyGain  = (u_lighting_preset == 1) ? 1.30 : (u_lighting_preset == 2 ? 1.15 : 1.05);
-  float fillGain = (u_lighting_preset == 1) ? 0.24 : (u_lighting_preset == 2 ? 0.65 : 0.45);
-  float rimGain  = (u_lighting_preset == 1) ? 0.85 : (u_lighting_preset == 2 ? 0.55 : 0.65);
-  float ambGain  = (u_lighting_preset == 1) ? 0.22 : (u_lighting_preset == 2 ? 0.52 : 0.36);
-  vec3 keyDir  = normalize(vec3(0.55, 0.72, 0.44));
-  vec3 fillDir = normalize(vec3(-0.76, 0.32, 0.56));
-  vec3 rimDir  = normalize(vec3(-0.28, 0.70, -0.65));
-  vec3 keyCol  = vec3(1.00, 0.96, 0.91) * keyGain;
-  vec3 fillCol = vec3(0.78, 0.86, 1.00) * fillGain;
-  vec3 rimCol  = vec3(0.95, 0.97, 1.00) * rimGain;
-  float nDotKey  = clamp((dot(N, keyDir) + 0.15) / 1.15, 0.0, 1.0);
-  float nDotFill = clamp((dot(N, fillDir) + 0.20) / 1.20, 0.0, 1.0);
-  float nDotRim  = clamp(dot(N, rimDir), 0.0, 1.0);
-  vec3 Hkey  = normalize(keyDir + V);
-  vec3 Hfill = normalize(fillDir + V);
-  vec3 Hrim  = normalize(rimDir + V);
-  float specKey  = pow(max(dot(N, Hkey), 0.0), shininess);
-  float specFill = pow(max(dot(N, Hfill), 0.0), shininess * 0.6);
-  float specRim  = pow(max(dot(N, Hrim), 0.0), shininess * 0.8);
-  float hemi = 0.5 + 0.5 * dot(N, U);
-  vec3 skyCol = vec3(0.86, 0.90, 0.96);
-  vec3 groundCol = vec3(0.30, 0.31, 0.34);
-  vec3 ambient = mix(groundCol, skyCol, hemi) * ambGain;
-  vec3 R = reflect(-V, N);
-  float reflBand = smoothstep(-0.15, 0.45, dot(R, U));
-  vec3 envSpec = mix(vec3(0.18, 0.20, 0.23), vec3(0.75, 0.80, 0.88), reflBand);
-  float ndotv = max(dot(N, V), 0.0);
-  float fresnelBase = isGlass ? 0.05 : mix(0.04, 0.45, metallic);
-  float fresnel = fresnelBase + (1.0 - fresnelBase) * pow(1.0 - ndotv, 4.0);
-  float edgeRim = pow(1.0 - ndotv, 3.0);
-  vec3 glassTint = isClearGlass ? mix(albedo, vec3(0.84, 0.93, 0.99), 0.55) : albedo;
-  float diffuseGain = isGlass ? (isClearGlass ? 0.08 : 0.22) : 1.0;
-  vec3 diffuse = (isGlass ? glassTint : albedo) * diffuseGain * (ambient + keyCol * nDotKey + fillCol * nDotFill + rimCol * nDotRim * 0.25);
-  vec3 specTint = mix(vec3(1.0), albedo, metallic * 0.65);
-  vec3 spec = specTint * (keyCol * specKey * (isGlass ? 1.15 : 0.70) + fillCol * specFill * (isGlass ? 0.45 : 0.28) + rimCol * specRim * (isGlass ? 0.95 : 0.65));
-  spec += envSpec * fresnel * (isGlass ? 0.90 : mix(0.08, 0.35, metallic));
-  if (isClearGlass) spec += vec3(0.76, 0.90, 1.00) * edgeRim * 0.22;
-  vec3 lit = acesToneMap((diffuse + spec) * 1.04);
-  float faceWeight = gl_FrontFacing ? 1.0 : 0.28;
-  float baseGlassAlpha = isClearGlass ? min(alpha * 0.22, 0.08) : (alpha * 0.45);
-  float glassAlpha = clamp((baseGlassAlpha + fresnel * 0.34 + specKey * 0.45 + specRim * 0.20) * faceWeight, 0.015, 0.62);
-  float outAlpha = isGlass ? glassAlpha : alpha;
-  outAlpha *= u_opacity_scale;
-  if (show_edges) {
-    vec3 edgeCol = mix(lit, vec3(0.95), 0.35);
-    lit = mix(edgeCol, lit, edgeFactor());
+  vec3 keyDir = normalize(vec3(0.55, 0.72, 0.44));
+  float ndl = max(dot(N, keyDir), 0.0);
+  vec3 lit = vColor.rgb * (0.28 + 0.72 * ndl);
+  gl_FragColor = vec4(lit, alpha * u_opacity_scale);
+}
+)glsl";
+
+const char *kSsaoVert = R"glsl(
+#version 120
+varying vec2 vUv;
+void main(void) {
+  vUv = gl_Vertex.xy * 0.5 + 0.5;
+  gl_Position = vec4(gl_Vertex.xy, 0.0, 1.0);
+}
+)glsl";
+
+const char *kSsaoFrag = R"glsl(
+#version 120
+uniform sampler2D u_depth_tex;
+uniform vec2 u_viewport_size;
+uniform float u_is_ortho;
+uniform float u_near;
+uniform float u_far;
+varying vec2 vUv;
+
+float linearizeDepth(float d) {
+  if (u_is_ortho > 0.5) {
+    return d * (u_far - u_near);
   }
-  gl_FragColor = vec4(lit, outAlpha);
+  float z = d * 2.0 - 1.0;
+  return (2.0 * u_near * u_far) / max(u_far + u_near - z * (u_far - u_near), 1e-4);
+}
+
+void main(void) {
+  float d0 = texture2D(u_depth_tex, vUv).r;
+  if (d0 >= 0.9999) {
+    gl_FragColor = vec4(1.0);
+    return;
+  }
+  float z0 = linearizeDepth(d0);
+  vec2 texel = 1.0 / max(u_viewport_size, vec2(1.0));
+  float radiusPx = clamp(24.0 * (u_viewport_size.y / 1200.0), 8.0, 32.0);
+  float bias = max(z0 * 0.004, (u_far - u_near) * 0.00025);
+  float angle = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.283185;
+  float ca = cos(angle);
+  float sa = sin(angle);
+  mat2 rot = mat2(ca, -sa, sa, ca);
+
+  float occ = 0.0;
+  float samples = 0.0;
+  for (int i = 0; i < 12; ++i) {
+    float r = sqrt((float(i) + 0.5) / 12.0) * radiusPx;
+    float th = float(i) * 2.3999632;
+    vec2 ofs = rot * (vec2(cos(th), sin(th)) * r) * texel;
+    vec2 suv = clamp(vUv + ofs, vec2(0.001), vec2(0.999));
+    float ds = texture2D(u_depth_tex, suv).r;
+    if (ds >= 0.9999) continue;
+    float zs = linearizeDepth(ds);
+    float diff = z0 - zs;
+    if (diff > bias) {
+      float rangeCheck = smoothstep(0.0, 1.0, (radiusPx * 0.015 * max(z0, 1.0)) / max(abs(diff), 1e-4));
+      occ += rangeCheck * clamp(diff / max(bias * 8.0, 1e-4), 0.0, 1.0);
+    }
+    samples += 1.0;
+  }
+  float ao = (samples > 0.0) ? (1.0 - (occ / samples) * 0.52) : 1.0;
+  ao = clamp(ao, 0.58, 1.0);
+  gl_FragColor = vec4(ao, ao, ao, 1.0);
 }
 )glsl";
 
 void drawStudioBackdropQuad(const std::string& preset)
 {
-  // Inner glow color (center) & outer vignette color (corners)
   std::array<float, 3> cCenter = {0.14f, 0.16f, 0.20f};
   std::array<float, 3> cEdge = {0.03f, 0.035f, 0.05f};
   if (preset == "studio_light") {
     cCenter = {0.97f, 0.975f, 0.985f};
     cEdge = {0.79f, 0.81f, 0.85f};
-  } else if (preset == "studio_crimson") {
+  } else if (preset == "studio_crimson" || preset == "rebels_red") {
     cCenter = {0.20f, 0.06f, 0.07f};
     cEdge = {0.04f, 0.015f, 0.02f};
   }
@@ -220,28 +240,29 @@ void drawStudioBackdropQuad(const std::string& preset)
   glEnable(GL_DEPTH_TEST);
 }
 
-void setupCameraMatrices(const Camera& cam, uint32_t w, uint32_t h, Eigen::Vector3d& outWorldUpEye)
+void setupCameraMatrices(const Camera& cam, uint32_t w, uint32_t h, Eigen::Vector3d& outWorldUpEye,
+                         double& outNear, double& outFar, Eigen::Matrix4d& outMv,
+                         Eigen::Matrix4d& outProj)
 {
   const double aspect = static_cast<double>(w) / static_cast<double>(std::max(1u, h));
   const double dist = std::max(1.0, cam.zoomValue());
-  const double farClip = std::max(100.0 * dist, 100000.0);
+  outFar = std::max(100.0 * dist, 100000.0);
 
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
   if (cam.projection == Camera::ProjectionType::PERSPECTIVE) {
-    const double nearClip = std::max(0.1 * dist, 0.5);
-    const double top = nearClip * std::tan(cam.fov * 0.5 * 3.14159265358979323846 / 180.0);
+    outNear = std::max(0.1 * dist, 0.5);
+    const double top = outNear * std::tan(cam.fov * 0.5 * 3.14159265358979323846 / 180.0);
     const double right = top * aspect;
-    glFrustum(-right, right, -top, top, nearClip, farClip);
+    glFrustum(-right, right, -top, top, outNear, outFar);
   } else {
+    outNear = -outFar;
     const double height = dist * std::tan(cam.fov * 0.5 * 3.14159265358979323846 / 180.0);
-    glOrtho(-height * aspect, height * aspect, -height, height, -farClip, farClip);
+    glOrtho(-height * aspect, height * aspect, -height, height, outNear, outFar);
   }
 
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
-  // Match GLView::setupCamera lookAt(0, -dist, 0 -> 0,0,0 up 0,0,1) followed by object_rot &
-  // object_trans lookAt(0,-dist,0 -> 0,0,0, up=0,0,1): +X -> +X, +Y_world -> -Z_eye, +Z_world -> +Y_eye
   glRotated(-90.0, 1.0, 0.0, 0.0);
   glTranslated(0.0, dist, 0.0);
   glRotated(cam.object_rot.x(), 1.0, 0.0, 0.0);
@@ -250,8 +271,12 @@ void setupCameraMatrices(const Camera& cam, uint32_t w, uint32_t h, Eigen::Vecto
   glTranslated(cam.object_trans[0], cam.object_trans[1], cam.object_trans[2]);
 
   GLdouble mv[16] = {};
+  GLdouble pr[16] = {};
   glGetDoublev(GL_MODELVIEW_MATRIX, mv);
-  // Column 2 (elements 8, 9, 10) is M * (0, 0, 1)^T in column-major OpenGL matrix
+  glGetDoublev(GL_PROJECTION_MATRIX, pr);
+  outMv = Eigen::Map<const Eigen::Matrix4d>(mv);
+  outProj = Eigen::Map<const Eigen::Matrix4d>(pr);
+
   outWorldUpEye = Eigen::Vector3d(mv[8], mv[9], mv[10]);
   if (outWorldUpEye.norm() > 1e-6) {
     outWorldUpEye.normalize();
@@ -264,7 +289,6 @@ void blurShadowAlpha(std::vector<float>& buf, int w, int h, int passes)
 {
   std::vector<float> tmp(buf.size(), 0.0f);
   for (int p = 0; p < passes; ++p) {
-    // Horizontal 5-tap
     for (int y = 0; y < h; ++y) {
       for (int x = 0; x < w; ++x) {
         float acc = 0.0f;
@@ -275,7 +299,6 @@ void blurShadowAlpha(std::vector<float>& buf, int w, int h, int passes)
         tmp[y * w + x] = acc * 0.2f;
       }
     }
-    // Vertical 5-tap
     for (int y = 0; y < h; ++y) {
       for (int x = 0; x < w; ++x) {
         float acc = 0.0f;
@@ -289,6 +312,48 @@ void blurShadowAlpha(std::vector<float>& buf, int w, int h, int passes)
   }
 }
 
+void applySubtleBloom(std::vector<uint8_t>& pixels, uint32_t w, uint32_t h, bool isTransparent)
+{
+  if (isTransparent || w < 16 || h < 16) return;
+  const size_t n = static_cast<size_t>(w) * h;
+  std::vector<float> brR(n, 0.0f), brG(n, 0.0f), brB(n, 0.0f);
+  for (size_t i = 0; i < n; ++i) {
+    const float r = pixels[i * 4 + 0] / 255.0f;
+    const float g = pixels[i * 4 + 1] / 255.0f;
+    const float b = pixels[i * 4 + 2] / 255.0f;
+    const float lum = 0.299f * r + 0.587f * g + 0.114f * b;
+    if (lum > 0.89f) {
+      const float k = (lum - 0.89f) / 0.11f;
+      brR[i] = r * k;
+      brG[i] = g * k;
+      brB[i] = b * k;
+    }
+  }
+  blurShadowAlpha(brR, static_cast<int>(w), static_cast<int>(h), 4);
+  blurShadowAlpha(brG, static_cast<int>(w), static_cast<int>(h), 4);
+  blurShadowAlpha(brB, static_cast<int>(w), static_cast<int>(h), 4);
+
+  constexpr float kStrength = 0.09f;
+  for (size_t i = 0; i < n; ++i) {
+    const float r = pixels[i * 4 + 0] / 255.0f + brR[i] * kStrength;
+    const float g = pixels[i * 4 + 1] / 255.0f + brG[i] * kStrength;
+    const float b = pixels[i * 4 + 2] / 255.0f + brB[i] * kStrength;
+    pixels[i * 4 + 0] = static_cast<uint8_t>(std::clamp(std::lround(r * 255.0f), 0l, 255l));
+    pixels[i * 4 + 1] = static_cast<uint8_t>(std::clamp(std::lround(g * 255.0f), 0l, 255l));
+    pixels[i * 4 + 2] = static_cast<uint8_t>(std::clamp(std::lround(b * 255.0f), 0l, 255l));
+  }
+}
+
+void drawFullscreenQuad()
+{
+  glBegin(GL_QUADS);
+  glVertex2f(-1.0f, -1.0f);
+  glVertex2f(1.0f, -1.0f);
+  glVertex2f(1.0f, 1.0f);
+  glVertex2f(-1.0f, 1.0f);
+  glEnd();
+}
+
 }  // namespace
 
 bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, std::ostream& output,
@@ -298,7 +363,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
   const std::string lighting = boost::algorithm::to_lower_copy(opts.lighting);
   if (!StudioRenderOptions::isValidBackdrop(backdrop)) {
     outError = "Unknown studio backdrop '" + opts.backdrop +
-               "' (expected studio_dark, studio_light, studio_crimson, or transparent)";
+               "' (expected studio_dark, studio_light, studio_crimson, rebels_red, or transparent)";
     return false;
   }
   if (!StudioRenderOptions::isValidLighting(lighting)) {
@@ -327,7 +392,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     return false;
   }
 
-  // Compile studio shader program inside active GL context
+  // Compile main Studio v2 shader program
   std::string vsSrc = ShaderUtils::loadShaderSource("Studio.vert");
   std::string fsSrc = ShaderUtils::loadShaderSource("Studio.frag");
   if (vsSrc.empty()) vsSrc = kFallbackStudioVert;
@@ -343,6 +408,14 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     if (progRes.fragment_shader) glDeleteShader(progRes.fragment_shader);
   });
 
+  // Compile lightweight depth-buffer SSAO shader
+  const ShaderUtils::ShaderResource ssaoRes = ShaderUtils::compileShaderProgram(kSsaoVert, kSsaoFrag);
+  const auto cleanupSsaoShader = sg::make_scope_guard([&]() {
+    if (ssaoRes.shader_program) glDeleteProgram(ssaoRes.shader_program);
+    if (ssaoRes.vertex_shader) glDeleteShader(ssaoRes.vertex_shader);
+    if (ssaoRes.fragment_shader) glDeleteShader(ssaoRes.fragment_shader);
+  });
+
   const ShaderUtils::ShaderInfo studioShader{
     .resource = progRes,
     .type = ShaderUtils::ShaderType::STUDIO_RENDERING,
@@ -352,6 +425,13 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
         {"u_lighting_preset", glGetUniformLocation(progRes.shader_program, "u_lighting_preset")},
         {"u_opacity_scale", glGetUniformLocation(progRes.shader_program, "u_opacity_scale")},
         {"show_edges", glGetUniformLocation(progRes.shader_program, "show_edges")},
+        {"u_render_pass", glGetUniformLocation(progRes.shader_program, "u_render_pass")},
+        {"u_has_shadow_map", glGetUniformLocation(progRes.shader_program, "u_has_shadow_map")},
+        {"u_shadow_tex", glGetUniformLocation(progRes.shader_program, "u_shadow_tex")},
+        {"u_eye_to_shadow", glGetUniformLocation(progRes.shader_program, "u_eye_to_shadow")},
+        {"u_has_refract_tex", glGetUniformLocation(progRes.shader_program, "u_has_refract_tex")},
+        {"u_opaque_color_tex", glGetUniformLocation(progRes.shader_program, "u_opaque_color_tex")},
+        {"u_viewport_size", glGetUniformLocation(progRes.shader_program, "u_viewport_size")},
       },
     .attributes =
       {
@@ -418,7 +498,6 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     effSsaa = 1;
   }
 
-  // Bind hiFbo while preparing VBOs / OpenCSG buffers so OpenCSG matches current FBO context
   hiFbo->bind();
   const auto unbindFbo = sg::make_scope_guard([&]() {
     if (hiFbo) hiFbo->unbind();
@@ -428,7 +507,112 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     renderer->prepare(&studioShader);
   }
 
-  // Pass 1: Top-down blurred soft floor contact shadow texture (256x256)
+  // Compute main camera matrices once to derive eye-space key-light shadow transform
+  Eigen::Vector3d worldUpEye(0.0, 1.0, 0.0);
+  double camNear = 1.0, camFar = 100000.0;
+  Eigen::Matrix4d camMv = Eigen::Matrix4d::Identity();
+  Eigen::Matrix4d camProj = Eigen::Matrix4d::Identity();
+  setupCameraMatrices(cam, hiW, hiH, worldUpEye, camNear, camFar, camMv, camProj);
+
+  // Pass 0: 2048x2048 Key-Light Orthographic Depth Shadow Map (opaque geometry only)
+  GLuint shadowMapTex = 0;
+  GLuint shadowMapFbo = 0;
+  bool hasShadowMap = false;
+  Eigen::Matrix4d eyeToShadow = Eigen::Matrix4d::Identity();
+  const auto cleanupShadowMap = sg::make_scope_guard([&]() {
+    if (shadowMapFbo) glDeleteFramebuffers(1, &shadowMapFbo);
+    if (shadowMapTex) glDeleteTextures(1, &shadowMapTex);
+  });
+
+  if (!bbox.isEmpty() && !isTransparent) {
+    constexpr int kSmRes = 2048;
+    const Eigen::Vector3d keyEyeDir = Eigen::Vector3d(0.55, 0.72, 0.44).normalized();
+    const Eigen::Matrix3d mvRot = camMv.block<3, 3>(0, 0);
+    Eigen::Vector3d keyWorldDir = mvRot.transpose() * keyEyeDir;
+    if (keyWorldDir.norm() < 1e-6) keyWorldDir = Eigen::Vector3d(0.5, -0.5, 0.7).normalized();
+    keyWorldDir.normalize();
+
+    Eigen::Vector3d upRef(0.0, 0.0, 1.0);
+    if (std::abs(keyWorldDir.dot(upRef)) > 0.92) upRef = Eigen::Vector3d(0.0, 1.0, 0.0);
+    const Eigen::Vector3d lRight = upRef.cross(keyWorldDir).normalized();
+    const Eigen::Vector3d lUp = keyWorldDir.cross(lRight).normalized();
+
+    const Eigen::Vector3d centerW = bbox.center();
+    const double radius = std::max(10.0, 0.55 * bbox.diagonal().norm());
+    const Eigen::Vector3d lEye = centerW + keyWorldDir * (radius * 2.2);
+
+    Eigen::Matrix4d lightView = Eigen::Matrix4d::Identity();
+    lightView.block<1, 3>(0, 0) = lRight.transpose();
+    lightView.block<1, 3>(1, 0) = lUp.transpose();
+    lightView.block<1, 3>(2, 0) = keyWorldDir.transpose();
+    lightView(0, 3) = -lRight.dot(lEye);
+    lightView(1, 3) = -lUp.dot(lEye);
+    lightView(2, 3) = -keyWorldDir.dot(lEye);
+
+    const double orthoNear = 0.2 * radius;
+    const double orthoFar = 4.6 * radius;
+    Eigen::Matrix4d lightProj = Eigen::Matrix4d::Zero();
+    lightProj(0, 0) = 1.0 / radius;
+    lightProj(1, 1) = 1.0 / radius;
+    lightProj(2, 2) = -2.0 / (orthoFar - orthoNear);
+    lightProj(2, 3) = -(orthoFar + orthoNear) / (orthoFar - orthoNear);
+    lightProj(3, 3) = 1.0;
+
+    glGenTextures(1, &shadowMapTex);
+    glBindTexture(GL_TEXTURE_2D, shadowMapTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, kSmRes, kSmRes, 0, GL_DEPTH_COMPONENT,
+                 GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    glGenFramebuffers(1, &shadowMapFbo);
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowMapTex, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+      glViewport(0, 0, kSmRes, kSmRes);
+      glClearDepth(1.0);
+      glClear(GL_DEPTH_BUFFER_BIT);
+      glEnable(GL_DEPTH_TEST);
+      glDepthMask(GL_TRUE);
+      glDisable(GL_BLEND);
+      glEnable(GL_POLYGON_OFFSET_FILL);
+      glPolygonOffset(2.2f, 4.0f);
+
+      glMatrixMode(GL_PROJECTION);
+      glLoadMatrixd(lightProj.data());
+      glMatrixMode(GL_MODELVIEW);
+      glLoadMatrixd(lightView.data());
+
+      glUseProgram(progRes.shader_program);
+      if (const int loc = studioShader.uniforms.at("u_render_pass"); loc >= 0) {
+        glUniform1i(loc, 3);
+      }
+      if (const int loc = studioShader.uniforms.at("u_has_shadow_map"); loc >= 0) {
+        glUniform1i(loc, 0);
+      }
+      if (const int loc = studioShader.uniforms.at("u_has_refract_tex"); loc >= 0) {
+        glUniform1i(loc, 0);
+      }
+      glUseProgram(0);
+
+      renderer->draw(false, &studioShader);
+
+      glDisable(GL_POLYGON_OFFSET_FILL);
+      eyeToShadow = lightProj * lightView * camMv.inverse();
+      hasShadowMap = true;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+  }
+
+  // Pass 1: Top-down blurred soft floor contact shadow texture (512x512)
   GLuint shadowTex = 0;
   const auto cleanupTex = sg::make_scope_guard([&]() {
     if (shadowTex) glDeleteTextures(1, &shadowTex);
@@ -438,7 +622,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
   bool hasShadowQuad = false;
 
   if (opts.floor_shadow && !bbox.isEmpty()) {
-    constexpr int kShRes = 256;
+    constexpr int kShRes = 512;
     zFloor = bbox.min().z();
     const double span = std::max(1.0, std::max(bbox.sizes().x(), bbox.sizes().y()));
     const double pad = 0.45 * span + 30.0;
@@ -477,9 +661,9 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       for (size_t i = 0; i < shAlpha.size(); ++i) {
         shAlpha[i] = static_cast<float>(rawSh[i * 4 + 3]) / 255.0f;
       }
-      blurShadowAlpha(shAlpha, kShRes, kShRes, 6);
+      blurShadowAlpha(shAlpha, kShRes, kShRes, 8);
 
-      const float maxShadowOp = (backdrop == "studio_light") ? 0.42f : (isTransparent ? 0.45f : 0.65f);
+      const float maxShadowOp = (backdrop == "studio_light") ? 0.44f : (isTransparent ? 0.46f : 0.68f);
       for (int y = 0; y < kShRes; ++y) {
         for (int x = 0; x < kShRes; ++x) {
           const float u = (static_cast<float>(x) + 0.5f) / kShRes * 2.0f - 1.0f;
@@ -525,10 +709,10 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     drawStudioBackdropQuad(backdrop);
   }
 
-  Eigen::Vector3d worldUpEye(0.0, 1.0, 0.0);
-  setupCameraMatrices(cam, renderW, renderH, worldUpEye);
+  setupCameraMatrices(cam, renderW, renderH, worldUpEye, camNear, camFar, camMv, camProj);
 
-  auto setStudioUniforms = [&](float opScale) {
+  Eigen::Matrix4f eyeToShadowF = eyeToShadow.cast<float>();
+  auto bindStudioUniforms = [&](int renderPass, bool bindRefract, GLuint opaqueColorTex) {
     glUseProgram(progRes.shader_program);
     if (const int loc = studioShader.uniforms.at("u_world_up_eye"); loc >= 0) {
       glUniform3f(loc, static_cast<GLfloat>(worldUpEye.x()), static_cast<GLfloat>(worldUpEye.y()),
@@ -538,7 +722,38 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       glUniform1i(loc, presetId);
     }
     if (const int loc = studioShader.uniforms.at("u_opacity_scale"); loc >= 0) {
-      glUniform1f(loc, opScale);
+      glUniform1f(loc, 1.0f);
+    }
+    if (const int loc = studioShader.uniforms.at("u_render_pass"); loc >= 0) {
+      glUniform1i(loc, renderPass);
+    }
+    if (const int loc = studioShader.uniforms.at("u_viewport_size"); loc >= 0) {
+      glUniform2f(loc, static_cast<GLfloat>(renderW), static_cast<GLfloat>(renderH));
+    }
+    if (const int loc = studioShader.uniforms.at("u_has_shadow_map"); loc >= 0) {
+      glUniform1i(loc, (hasShadowMap && renderPass == 1) ? 1 : 0);
+    }
+    if (hasShadowMap && renderPass == 1) {
+      glActiveTexture(GL_TEXTURE1);
+      glBindTexture(GL_TEXTURE_2D, shadowMapTex);
+      if (const int loc = studioShader.uniforms.at("u_shadow_tex"); loc >= 0) {
+        glUniform1i(loc, 1);
+      }
+      if (const int loc = studioShader.uniforms.at("u_eye_to_shadow"); loc >= 0) {
+        glUniformMatrix4fv(loc, 1, GL_FALSE, eyeToShadowF.data());
+      }
+      glActiveTexture(GL_TEXTURE0);
+    }
+    if (const int loc = studioShader.uniforms.at("u_has_refract_tex"); loc >= 0) {
+      glUniform1i(loc, bindRefract ? 1 : 0);
+    }
+    if (bindRefract && opaqueColorTex) {
+      glActiveTexture(GL_TEXTURE2);
+      glBindTexture(GL_TEXTURE_2D, opaqueColorTex);
+      if (const int loc = studioShader.uniforms.at("u_opaque_color_tex"); loc >= 0) {
+        glUniform1i(loc, 2);
+      }
+      glActiveTexture(GL_TEXTURE0);
     }
     glUseProgram(0);
   };
@@ -547,8 +762,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
   glDepthFunc(GL_LESS);
   glDisable(GL_CULL_FACE);
 
-  // Optional subtle clipped floor reflection rendered opaque into an offscreen FBO and
-  // composited once over the backdrop so internal parts never X-ray stack.
+  // Optional clipped floor reflection
   if (opts.floor_reflection && !bbox.isEmpty() && !isTransparent) {
     std::unique_ptr<FBO> reflFbo = createFBO(static_cast<int>(outW), static_cast<int>(outH));
     if (reflFbo) {
@@ -560,7 +774,9 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
       Eigen::Vector3d reflWorldUp(0.0, 1.0, 0.0);
-      setupCameraMatrices(cam, outW, outH, reflWorldUp);
+      double rn = 1.0, rf = 100000.0;
+      Eigen::Matrix4d rmv, rpr;
+      setupCameraMatrices(cam, outW, outH, reflWorldUp, rn, rf, rmv, rpr);
 
       const double planeEq[4] = {0.0, 0.0, -1.0, bbox.min().z()};
       glEnable(GL_CLIP_PLANE0);
@@ -570,25 +786,8 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       glScaled(1.0, 1.0, -1.0);
       glFrontFace(GL_CW);
 
-      GLdouble reflMv[16] = {};
-      glGetDoublev(GL_MODELVIEW_MATRIX, reflMv);
-      Eigen::Vector3d rUp(reflMv[8], reflMv[9], reflMv[10]);
-      if (rUp.norm() > 1e-6) rUp.normalize();
-      else rUp = -reflWorldUp;
-
       glDepthMask(GL_TRUE);
-      glUseProgram(progRes.shader_program);
-      if (const int loc = studioShader.uniforms.at("u_world_up_eye"); loc >= 0) {
-        glUniform3f(loc, static_cast<GLfloat>(rUp.x()), static_cast<GLfloat>(rUp.y()),
-                    static_cast<GLfloat>(rUp.z()));
-      }
-      if (const int loc = studioShader.uniforms.at("u_lighting_preset"); loc >= 0) {
-        glUniform1i(loc, presetId);
-      }
-      if (const int loc = studioShader.uniforms.at("u_opacity_scale"); loc >= 0) {
-        glUniform1f(loc, 1.0f);
-      }
-      glUseProgram(0);
+      bindStudioUniforms(0, false, 0);
       renderer->draw(false, &studioShader);
 
       glFrontFace(GL_CCW);
@@ -598,10 +797,8 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       std::vector<uint8_t> reflPixels(static_cast<size_t>(outW) * outH * 4, 0);
       glReadPixels(0, 0, static_cast<GLsizei>(outW), static_cast<GLsizei>(outH), GL_RGBA,
                    GL_UNSIGNED_BYTE, reflPixels.data());
-      // Destroy reflFbo BEFORE re-binding hiFbo, so ~FBO::unbind() doesn't unbind hiFbo later.
       reflFbo.reset();
 
-      // Re-bind hiFbo and composite the reflection quad over the backdrop
       hiFbo->bind();
       glViewport(0, 0, static_cast<GLsizei>(renderW), static_cast<GLsizei>(renderH));
 
@@ -631,21 +828,18 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
       glLoadIdentity();
-
       glBegin(GL_QUADS);
-      // reflTex stores premultiplied RGB from clear(0,0,0,0), so scale RGBA uniformly for smooth fade
-      glColor4f(0.16f, 0.16f, 0.16f, 0.16f);
+      glColor4f(0.18f, 0.18f, 0.18f, 0.18f);
       glTexCoord2f(0.0f, 0.0f);
       glVertex2f(-1.0f, -1.0f);
       glTexCoord2f(1.0f, 0.0f);
       glVertex2f(1.0f, -1.0f);
-      glColor4f(0.05f, 0.05f, 0.05f, 0.05f);
+      glColor4f(0.04f, 0.04f, 0.04f, 0.04f);
       glTexCoord2f(1.0f, 1.0f);
       glVertex2f(1.0f, 1.0f);
       glTexCoord2f(0.0f, 1.0f);
       glVertex2f(-1.0f, 1.0f);
       glEnd();
-
       glMatrixMode(GL_PROJECTION);
       glPopMatrix();
       glMatrixMode(GL_MODELVIEW);
@@ -656,7 +850,7 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       glDepthMask(GL_TRUE);
       glEnable(GL_DEPTH_TEST);
       glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-      setupCameraMatrices(cam, renderW, renderH, worldUpEye);
+      setupCameraMatrices(cam, renderW, renderH, worldUpEye, camNear, camFar, camMv, camProj);
     }
   }
 
@@ -684,9 +878,113 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
     glDepthMask(GL_TRUE);
   }
 
-  // Main robot render with studio lighting
-  setStudioUniforms(1.0f);
+  // Pass 2A: Opaque geometry with PCF self-shadows, GGX softboxes, and AgX
+  glDepthMask(GL_TRUE);
+  bindStudioUniforms(1, false, 0);
   renderer->draw(opts.show_edges, &studioShader);
+
+  // Pass 2B: Depth-Buffer SSAO multiply + opaque color snapshot for glass refraction
+  GLuint opaqueColorTex = 0;
+  GLuint opaqueDepthTex = 0;
+  GLuint ssaoDepthFbo = 0;
+  bool hasRefractTex = false;
+  const auto cleanupRefract = sg::make_scope_guard([&]() {
+    if (ssaoDepthFbo) glDeleteFramebuffers(1, &ssaoDepthFbo);
+    if (opaqueDepthTex) glDeleteTextures(1, &opaqueDepthTex);
+    if (opaqueColorTex) glDeleteTextures(1, &opaqueColorTex);
+  });
+
+  if (ssaoRes.shader_program) {
+    glGenTextures(1, &opaqueDepthTex);
+    glBindTexture(GL_TEXTURE_2D, opaqueDepthTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, static_cast<GLsizei>(renderW),
+                 static_cast<GLsizei>(renderH), 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    GLint hiFboId = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hiFboId);
+
+    glGenFramebuffers(1, &ssaoDepthFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, ssaoDepthFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, opaqueDepthTex, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    const bool depthFboOk = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+
+    if (depthFboOk) {
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(hiFboId));
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, ssaoDepthFbo);
+      glBlitFramebuffer(0, 0, static_cast<GLint>(renderW), static_cast<GLint>(renderH), 0, 0,
+                        static_cast<GLint>(renderW), static_cast<GLint>(renderH), GL_DEPTH_BUFFER_BIT,
+                        GL_NEAREST);
+      glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(hiFboId));
+
+      if (!isTransparent) {
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_DST_COLOR, GL_ZERO);
+        glUseProgram(ssaoRes.shader_program);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, opaqueDepthTex);
+        if (const int loc = glGetUniformLocation(ssaoRes.shader_program, "u_depth_tex"); loc >= 0) {
+          glUniform1i(loc, 0);
+        }
+        if (const int loc = glGetUniformLocation(ssaoRes.shader_program, "u_viewport_size"); loc >= 0) {
+          glUniform2f(loc, static_cast<GLfloat>(renderW), static_cast<GLfloat>(renderH));
+        }
+        if (const int loc = glGetUniformLocation(ssaoRes.shader_program, "u_is_ortho"); loc >= 0) {
+          glUniform1f(loc, (cam.projection == Camera::ProjectionType::ORTHOGONAL) ? 1.0f : 0.0f);
+        }
+        if (const int loc = glGetUniformLocation(ssaoRes.shader_program, "u_near"); loc >= 0) {
+          glUniform1f(loc, static_cast<GLfloat>(camNear));
+        }
+        if (const int loc = glGetUniformLocation(ssaoRes.shader_program, "u_far"); loc >= 0) {
+          glUniform1f(loc, static_cast<GLfloat>(camFar));
+        }
+        drawFullscreenQuad();
+        glUseProgram(0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(GL_TRUE);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+      }
+    } else {
+      glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(hiFboId));
+    }
+  }
+
+  // Snapshot opaque color buffer (with PCF shadows + SSAO baked in) for refractive glass pass
+  glGenTextures(1, &opaqueColorTex);
+  glBindTexture(GL_TEXTURE_2D, opaqueColorTex);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(renderW), static_cast<GLsizei>(renderH),
+               0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, static_cast<GLsizei>(renderW),
+                      static_cast<GLsizei>(renderH));
+  glBindTexture(GL_TEXTURE_2D, 0);
+  hasRefractTex = true;
+
+  // Pass 2C: Refractive polycarbonate/glass pass (IOR 1.586 + dispersion + cut-edge light-piping)
+  glDepthMask(GL_FALSE);
+  bindStudioUniforms(2, hasRefractTex, opaqueColorTex);
+  renderer->draw(opts.show_edges, &studioShader);
+  glDepthMask(GL_TRUE);
+
+  // Unbind texture units cleanly
+  glActiveTexture(GL_TEXTURE2);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glActiveTexture(GL_TEXTURE1);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, 0);
 
   // Read back hi-res framebuffer and downsample SSAA block -> final PNG
   std::vector<uint8_t> hiPixels(static_cast<size_t>(renderW) * renderH * 4, 0);
@@ -699,7 +997,6 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
   std::vector<uint8_t> finalPixels(static_cast<size_t>(outW) * outH * 4, 0);
 
   for (uint32_t dy = 0; dy < outH; ++dy) {
-    // Flip Y from OpenGL bottom-up to PNG top-down
     const uint32_t srcYBase = (outH - 1 - dy) * static_cast<uint32_t>(scale);
     for (uint32_t dx = 0; dx < outW; ++dx) {
       const uint32_t srcXBase = dx * static_cast<uint32_t>(scale);
@@ -712,16 +1009,11 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
           const double g = hiPixels[pIdx + 1];
           const double b = hiPixels[pIdx + 2];
           const double a = hiPixels[pIdx + 3] / 255.0;
+          sumR += r;
+          sumG += g;
+          sumB += b;
           if (isTransparent) {
-            // Framebuffer is already premultiplied over (0,0,0,0); do not multiply by alpha again.
-            sumR += r;
-            sumG += g;
-            sumB += b;
             sumA += a;
-          } else {
-            sumR += r;
-            sumG += g;
-            sumB += b;
           }
         }
       }
@@ -756,6 +1048,9 @@ bool renderStudioPng(Tree& tree, Camera cam, const StudioRenderOptions& opts, st
       }
     }
   }
+
+  // Pass 3: Subtle highlight bloom for specular glints & light-piped CNC edges
+  applySubtleBloom(finalPixels, outW, outH, isTransparent);
 
   const bool wrotePng =
     isTransparent

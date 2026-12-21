@@ -47,7 +47,8 @@ struct StudioRenderOptions {
   uint32_t width = 1920;
   uint32_t height = 1080;
   int ssaa = 2;                          // 1..4 supersampling factor (clamped to GL limits)
-  std::string backdrop = "studio_dark";  // studio_dark | studio_light | studio_crimson | transparent
+  std::string backdrop =
+    "studio_dark";  // studio_dark | studio_light | studio_crimson | rebels_red | transparent
   std::string lighting = "three_point";  // three_point | dramatic | bright
   bool floor_shadow = true;
   bool floor_reflection = false;

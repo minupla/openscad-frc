@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "openscad_frc_mcp": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/server/openscad_mcp_launcher.py"
+      ]
+    }
+  }
+}

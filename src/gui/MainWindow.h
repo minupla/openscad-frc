@@ -265,6 +265,7 @@ public slots:
 private slots:
   void on_fileActionOpen_triggered();
   void on_fileActionExportStudioRender_triggered();
+  void on_fileActionExportCinemaRender_triggered();
   void on_fileActionSaveQAScreenshot_triggered();
   void on_fileActionNewWindow_triggered();
   void on_fileActionOpenWindow_triggered();
@@ -310,6 +311,7 @@ private slots:
   void onWindowShortcutNextPrevActivated();
   void onWindowShortcutExport3DActivated();
   void on_windowActionToggleLiveMcp_triggered();
+  void on_windowActionMcpSetup_triggered();
 
   void onEditorDockVisibilityChanged(bool isVisible);
   void onConsoleDockVisibilityChanged(bool isVisible);
@@ -493,8 +495,13 @@ private:
   QActionGroup *viewActionProjectionGroup;
   QActionGroup *previewModeGroup;
 
-  bool startLiveMcpServer(uint16_t port);
   std::unique_ptr<GuiMcpServer> guiMcpServer;
+
+public:
+  bool startLiveMcpServer(uint16_t port);
+  void stopLiveMcpServer();
+  bool isLiveMcpRunning() const;
+  uint16_t liveMcpPort() const;
 
 signals:
   void highlightError(int);

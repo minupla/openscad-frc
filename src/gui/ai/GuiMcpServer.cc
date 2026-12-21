@@ -272,14 +272,20 @@ bool GuiMcpServer::isAllowedRequest(const HttpRequest& req) const
 }
 
 void GuiMcpServer::sendHttpResponse(QTcpSocket *sock, int status_code, const char *status_text,
-                                    const char *content_type, const std::string& body)
+                                    const char *content_type, const std::string& body,
+                                    const std::string& extra_headers)
 {
   if (!sock) return;
   std::ostringstream oss;
-  oss << "HTTP/1.1 " << status_code << " " << status_text << "\r\n"
-      << "Content-Type: " << content_type << "\r\n"
-      << "Content-Length: " << body.size() << "\r\n"
-      << "Connection: close\r\n"
+  oss << "HTTP/1.1 " << status_code << " " << status_text << "\r\n";
+  if (content_type && content_type[0] != '\0') {
+    oss << "Content-Type: " << content_type << "\r\n";
+  }
+  oss << "Content-Length: " << body.size() << "\r\n";
+  if (!extra_headers.empty()) {
+    oss << extra_headers;
+  }
+  oss << "Connection: close\r\n"
       << "\r\n"
       << body;
   const std::string resp = oss.str();
@@ -324,7 +330,31 @@ void GuiMcpServer::onReadyRead()
     return;
   }
 
+  if (req.method == "OPTIONS" && req.path == "/mcp") {
+    std::string extra =
+      "Access-Control-Allow-Methods: POST, OPTIONS\r\n"
+      "Access-Control-Allow-Headers: Content-Type, Mcp-Protocol-Version\r\n";
+    const auto originIt = req.headers.find("origin");
+    if (originIt != req.headers.end() && !originIt->second.empty()) {
+      extra = "Access-Control-Allow-Origin: " + originIt->second + "\r\n" + extra;
+    }
+    sendHttpResponse(sock, 204, "No Content", "", "", extra);
+    return;
+  }
+
+  if (req.method == "GET" && req.path == "/mcp") {
+    sendHttpResponse(sock, 405, "Method Not Allowed", "application/json",
+                     R"({"error":"SSE stream not supported; use POST /mcp"})",
+                     "Allow: POST, OPTIONS\r\n");
+    return;
+  }
+
   if (req.method == "POST" && req.path == "/mcp") {
+    std::string cors;
+    const auto originIt = req.headers.find("origin");
+    if (originIt != req.headers.end() && !originIt->second.empty()) {
+      cors = "Access-Control-Allow-Origin: " + originIt->second + "\r\n";
+    }
     nlohmann::json jsonReq;
     try {
       jsonReq = nlohmann::json::parse(req.body);
@@ -334,15 +364,15 @@ void GuiMcpServer::onReadyRead()
         {"id", nullptr},
         {"error", {{"code", -32700}, {"message", std::string("Parse error: ") + e.what()}}},
       };
-      sendHttpResponse(sock, 400, "Bad Request", "application/json", err.dump());
+      sendHttpResponse(sock, 400, "Bad Request", "application/json", err.dump(), cors);
       return;
     }
     const nlohmann::json jsonResp = handleJsonRpc(jsonReq);
     if (jsonResp.is_null()) {
-      sendHttpResponse(sock, 202, "Accepted", "application/json", "");
+      sendHttpResponse(sock, 202, "Accepted", "application/json", "", cors);
       return;
     }
-    sendHttpResponse(sock, 200, "OK", "application/json", jsonResp.dump());
+    sendHttpResponse(sock, 200, "OK", "application/json", jsonResp.dump(), cors);
     return;
   }
 
@@ -362,11 +392,19 @@ nlohmann::json GuiMcpServer::handleJsonRpc(const nlohmann::json& req)
     return {{"jsonrpc", "2.0"}, {"id", id}, {"result", nlohmann::json::object()}};
   }
   if (method == "initialize") {
+    std::string negotiatedVersion = "2024-11-05";
+    const auto params = req.value("params", nlohmann::json::object());
+    if (params.is_object() && params.contains("protocolVersion") && params["protocolVersion"].is_string()) {
+      const std::string requested = params["protocolVersion"].get<std::string>();
+      if (requested == "2024-11-05" || requested == "2025-03-26" || requested == "2025-06-18") {
+        negotiatedVersion = requested;
+      }
+    }
     return {
       {"jsonrpc", "2.0"},
       {"id", id},
       {"result",
-       {{"protocolVersion", "2024-11-05"},
+       {{"protocolVersion", negotiatedVersion},
         {"capabilities", {{"tools", nlohmann::json::object()}}},
         {"serverInfo", {{"name", "openscad-gui"}, {"version", openscad_versionnumber}}}}},
     };

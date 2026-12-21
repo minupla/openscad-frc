@@ -1459,6 +1459,8 @@ set(GUI_SOURCES
   src/gui/ai/ChatInputEdit.cc
   src/gui/ai/ViewportGrabber.cc
   src/gui/ai/GuiMcpServer.cc
+  src/gui/ai/McpConfigGenerator.cc
+  src/gui/ai/McpSetupDialog.cc
   ${INPUT_DRIVER_SOURCES}
   )
 
@@ -1535,6 +1537,8 @@ set(GUI_HEADERS
     src/gui/ai/CollapsibleBubble.h
     src/gui/ai/ChatInputEdit.h
     src/gui/ai/GuiMcpServer.h
+    src/gui/ai/McpConfigGenerator.h
+    src/gui/ai/McpSetupDialog.h
 )
 
 # To be added in Source for QtCreator to show them in project tree

@@ -117,7 +117,30 @@ TEST_CASE("GuiMcpServer enforces loopback Host/Origin checks and handles JSON-RP
     CHECK_THAT(resp, Catch::Matchers::ContainsSubstring("403 Forbidden"));
   }
 
-  // 4) End-to-end HTTP POST /mcp initialize over loopback socket
+  // 4) Streamable HTTP OPTIONS /mcp and GET /mcp checks
+  {
+    const std::string optOk = "OPTIONS /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                              "\r\nOrigin: http://127.0.0.1:3000\r\n\r\n";
+    const std::string respOk = sendLoopbackHttp(port, optOk);
+    CHECK_THAT(respOk, Catch::Matchers::ContainsSubstring("204 No Content"));
+    CHECK_THAT(respOk, Catch::Matchers::ContainsSubstring(
+                         "Access-Control-Allow-Origin: http://127.0.0.1:3000"));
+    CHECK_THAT(respOk,
+               Catch::Matchers::ContainsSubstring("Access-Control-Allow-Methods: POST, OPTIONS"));
+
+    const std::string optBad = "OPTIONS /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                               "\r\nOrigin: https://evil.example\r\n\r\n";
+    const std::string respBad = sendLoopbackHttp(port, optBad);
+    CHECK_THAT(respBad, Catch::Matchers::ContainsSubstring("403 Forbidden"));
+
+    const std::string getReq =
+      "GET /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) + "\r\n\r\n";
+    const std::string getResp = sendLoopbackHttp(port, getReq);
+    CHECK_THAT(getResp, Catch::Matchers::ContainsSubstring("405 Method Not Allowed"));
+    CHECK_THAT(getResp, Catch::Matchers::ContainsSubstring("Allow: POST"));
+  }
+
+  // 5) End-to-end HTTP POST /mcp initialize over loopback socket
   {
     const std::string body = R"({"jsonrpc":"2.0","id":10,"method":"initialize"})";
     const std::string req =
@@ -129,13 +152,22 @@ TEST_CASE("GuiMcpServer enforces loopback Host/Origin checks and handles JSON-RP
     CHECK_THAT(resp, Catch::Matchers::ContainsSubstring("\"openscad-gui\""));
   }
 
-  // 5) JSON-RPC initialize + tools/list + get_gui_session (graceful no-window response)
+  // 6) JSON-RPC initialize (protocolVersion negotiation) + tools/list + get_gui_session
   const auto initResp = server.handleJsonRpc({
     {"jsonrpc", "2.0"},
     {"id", 1},
     {"method", "initialize"},
   });
   CHECK(initResp["result"]["serverInfo"]["name"] == "openscad-gui");
+  CHECK(initResp["result"]["protocolVersion"] == "2024-11-05");
+
+  const auto init2025 = server.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 11},
+    {"method", "initialize"},
+    {"params", {{"protocolVersion", "2025-03-26"}}},
+  });
+  CHECK(init2025["result"]["protocolVersion"] == "2025-03-26");
 
   const auto listResp = server.handleJsonRpc({
     {"jsonrpc", "2.0"},
