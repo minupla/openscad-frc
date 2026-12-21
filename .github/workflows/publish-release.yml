@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   publish-release:
+    if: github.repository == 'openscad/openscad'
     name: Publish latest tag as Github release
     runs-on: ubuntu-latest
     permissions:
