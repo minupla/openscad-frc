@@ -128,6 +128,10 @@
 #include "gui/ai/GuiMcpServer.h"
 #endif
 
+#ifdef Q_OS_MACOS
+#include "platform/CocoaUtils.h"
+#endif
+
 #ifdef ENABLE_PYTHON
 #include "python/python_public.h"
 #endif
