@@ -2,7 +2,7 @@
   "name": "openscad-frc",
   "displayName": "OpenSCAD FRC",
   "description": "OpenSCAD FRC MCP App suite with an interactive Three.js 3D sidecar viewer, live desktop GUI MCP bridge (127.0.0.1:27183), single-eval Studio hero renders, GPU-cached animations, STEP CAD interop, layered CNC plate DXFs, bundled libraries/frc/ COTS & Blue Banner modules, and FRC BOM/mass/CoG/perimeter audits.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "logo": "assets/logo.svg",
   "author": "Team 2702 Rebels / OpenSCAD FRC",
   "repository": "https://github.com/minupla/openscad-frc",

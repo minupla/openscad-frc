@@ -195,6 +195,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Resolve Release Tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/frc-v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VER=$(python3 -c 'import json; print(json.load(open("antigravity-plugin/openscad-frc/plugin.json"))["version"])')
+            TAG="frc-v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
       - name: Download All Build Artifacts
         uses: actions/download-artifact@v4
         with:
@@ -208,8 +218,8 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/frc-v') && github.ref_name || format('frc-v{0}', '1.1.0') }}
-          name: OpenSCAD FRC ${{ github.ref_name }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: OpenSCAD FRC ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           prerelease: true
           files: |

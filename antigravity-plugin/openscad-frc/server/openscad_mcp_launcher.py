@@ -999,7 +999,7 @@ class Multiplexer:
             caps.setdefault("tools", {})
             caps["resources"] = {}
             res["capabilities"] = caps
-            res["serverInfo"] = {"name": "openscad_frc_mcp", "version": "1.2.0"}
+            res["serverInfo"] = {"name": "openscad_frc_mcp", "version": "1.3.0"}
             return {"jsonrpc": "2.0", "id": rid, "result": res}
 
         if method == "ping":
