@@ -2,7 +2,7 @@
 use <units.scad>
 use <patterns.scad>
 
-// Flanged 1/2" or 3/8" Hex Bearing (flange at Z = 0, body along +Z)
+// Flanged 1/2" or 3/8" Hex Bearing (flange seat at Z = 0, flange along -Z, barrel along +Z)
 module frc_flanged_hex_bearing(bore_in = 0.5, od_in = 1.125, width = 7.9375,
                                flange_od_in = 1.225, flange_t = 1.5875,
                                name = "", pn = "", vendor = "WCP", mass_g = 22) {
@@ -13,16 +13,18 @@ module frc_flanged_hex_bearing(bore_in = 0.5, od_in = 1.125, width = 7.9375,
     part(part_nm, material = "stainless", process = "cots", mass_g = mass_g, part_number = pn,
          vendor = vendor, color = [0.76, 0.78, 0.80, 1]) {
         color([0.76, 0.78, 0.80, 1])
+        translate([0, 0, -flange_t])
         linear_extrude(height = width, convexity = 6)
             difference() {
-                circle(d = od, $fn = 40);
+                circle(d = od, $fn = 48);
                 circle(d = af / cos(30), $fn = 6);
             }
         color([0.72, 0.74, 0.76, 1])
+        translate([0, 0, -flange_t])
         linear_extrude(height = flange_t, convexity = 6)
             difference() {
-                circle(d = f_od, $fn = 40);
-                circle(d = od - 0.5, $fn = 40);
+                circle(d = f_od, $fn = 48);
+                circle(d = od - 0.5, $fn = 48);
             }
     }
 }

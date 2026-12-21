@@ -71,7 +71,7 @@ TEST_CASE(
     "      translate([frc_in(2), -frc_in(1)]) frc_slot_2d(30, 8);\n"
     "      translate([-frc_in(0.5), 0]) frc_hex_bore_2d(0.5);\n"
     "    }\n"
-    "translate([-frc_in(3), 0, FRC_PLATE_1_8]) frc_motor_kraken_x60();\n"
+    "translate([-frc_in(3), 0, 0]) frc_motor_kraken_x60();\n"
     "translate([frc_in(2), frc_in(1), 0]) reb_0001_bearing();\n"
     "translate([200, 0, 0]) frc_gusset_plate(\"90_corner\", thickness = 3.175);\n"
     "translate([0, 200, 0]) frc_box_tube(\"2x1\", length = frc_in(12), holes = true);\n"
@@ -79,7 +79,7 @@ TEST_CASE(
     "translate([-250, 180, 0]) frc_rev_pdh();\n"
     "translate([250, 200, 0]) frc_wheel(od_in = 4.0, width_in = 1.0);\n"
     "translate([250, 100, 0]) frc_htd5m_pulley(teeth = 24);\n"
-    "translate([250, 0, 0]) frc_spur_gear_20dp(teeth = 36);\n"
+    "translate([350, 0, 0]) frc_spur_gear_20dp(teeth = 36);\n"
     "translate([0, -150, 0]) frc_shcs_10_32(0.75);\n"
     "translate([20, -150, 0]) frc_nylock_10_32();\n"
     "translate([0, -250, 0]) frc_bumper_segment(length = frc_in(24), alliance = \"red\");\n";
@@ -113,6 +113,16 @@ TEST_CASE(
   CHECK(bom["unique_parts"].get<size_t>() >= 12);
   // 568 g Kraken X60 + 295 g roboRIO + 555 g PDH + 210 g wheel + aluminum plates > 2000 g
   CHECK(bom["total_mass_g"].get<double>() > 2000.0);
+
+  const auto interf = parseToolJson(session.handleJsonRpc({
+    {"jsonrpc", "2.0"},
+    {"id", 7},
+    {"method", "tools/call"},
+    {"params", {{"name", "check_interference"}, {"arguments", {{"source", asmSrc}}}}},
+  }));
+  REQUIRE(interf["ok"] == true);
+  CHECK(interf["collision_free"] == true);
+  CHECK(interf["collision_count"] == 0);
 
   // 2) Verify `use <frc/motors.scad>` without include + remaining motor/electronic modules
   const std::string useSrc =

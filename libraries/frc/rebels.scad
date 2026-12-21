@@ -16,7 +16,7 @@ module reb_0001_bearing(bore_mm = 12.7, od_mm = 28.575, width_mm = 7.9375, hex_b
     color(REBELS_ALUMINUM)
     linear_extrude(height = width_mm, convexity = 4)
         difference() {
-            circle(d = od_mm, $fn = 40);
+            circle(d = od_mm, $fn = 48);
             if (hex_bore) {
                 circle(d = bore_mm / cos(30), $fn = 6);
             } else {

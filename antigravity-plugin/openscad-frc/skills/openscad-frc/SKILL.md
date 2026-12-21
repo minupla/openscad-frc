@@ -52,13 +52,15 @@ collision checking, and multi-part export work automatically:
 ```scad
 part("intake") {
     part("side_plate", material="6061-Al", process="cnc", thickness=3.175, color="silver")
-        cube([200, 50, 3.175]);
-    translate([0, 0, 20])
+        color("silver") cube([200, 70, 3.175]);
+
+    translate([150, 35, 3.175])
         part("roller", material="PLA", process="3dp", infill=25, color="purple")
-            cylinder(d=38.1, h=300);
-    translate([20, 10, 0])
+            color("mediumpurple") cylinder(d=38.1, h=250, $fn=32);
+
+    translate([45, 35, -72])
         part("kraken", process="cots", mass_g=568, vendor="WCP")
-            cylinder(d=60, h=72);
+            color([0.16, 0.16, 0.18]) cylinder(d=60, h=72, $fn=32);
 }
 ```
 

@@ -34,7 +34,7 @@ module frc_hex_bore_2d(nominal_in = 0.5, clearance = 0.15) {
 }
 
 // 2D circular bearing bore (1.125" = 28.575 mm standard 1/2" hex flanged bearing OD, etc.)
-module frc_bearing_bore_2d(od = 28.575, clearance = 0.05, $fn = 48) {
+module frc_bearing_bore_2d(od = 28.575, clearance = 0.05, $fn = 64) {
     circle(d = od + clearance, $fn = $fn);
 }
 
