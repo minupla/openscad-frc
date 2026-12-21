@@ -49,7 +49,7 @@ module _frc_first_icon_2d(polys) {
 // Standalone FRC Blue Banner in XZ plane, front face at Y=0 facing -Y, centered on X=0, bottom tips at Z=0.
 module frc_blue_banner(
   award = "WINNER",
-  event_lines = ["2026 WINDSOR ESSEX", "GREAT LAKE DISTRICT"],
+  event_lines = ["2026 WINDSOR ESSEX", "GREAT LAKES DISTRICT"],
   width = 620,
   thickness = 8,
   hanging_bar = true,

@@ -59,7 +59,8 @@ namespace {
 fs::path makeTempTestDir(const std::string& prefix)
 {
   static const bool initialized = []() {
-    PlatformUtils::registerApplicationPath(fs::temp_directory_path().generic_string());
+    const auto testsDir = fs::path(OPENSCAD_TEST_DATA_DIR).parent_path();
+    PlatformUtils::registerApplicationPath(testsDir.generic_string());
     Builtins::initialize();
     parser_init();
     RenderSettings::inst()->backend3D = RenderBackend3D::ManifoldBackend;

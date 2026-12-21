@@ -33,19 +33,45 @@ Create a new `.scad` file and include the bundled FRC library:
 ```scad
 include <frc/all.scad>
 
+// 15T -> 38T (#25 chain): 38:15 (~2.53:1) coprime "hunting-tooth" ratio, exact 66-link loop
+t_drive   = 15;
+t_driven  = 38;
+c_dist    = frc_chain_center_dist(t_drive, t_driven, links = 66);
+p_motor   = [-frc_in(3.1), -frc_in(0.45)];
+p_axle    = p_motor + c_dist * [cos(11), sin(11)];
+z_chain   = FRC_PLATE_1_8 + 14.0;
+
 part("Shooter Side Plate", material="6061-Al", process="cnc", thickness=FRC_PLATE_1_8)
     color([0.82, 0.84, 0.87])
         linear_extrude(height=FRC_PLATE_1_8, convexity=10)
             difference() {
-                frc_rounded_rect_2d(frc_in(10), frc_in(5), r=6.35);
-                translate([-frc_in(3), 0]) frc_kraken_x60_mount_2d();
-                translate([frc_in(2), frc_in(1)]) frc_bearing_bore_2d();
-                translate([-frc_in(0.5), 0]) frc_hex_bore_2d(0.5);
+                frc_rounded_rect_2d(frc_in(11), frc_in(5.5), r=6.35);
+                translate(p_motor) frc_kraken_x60_mount_2d();
+                translate(p_axle)  frc_bearing_bore_2d();
             }
 
-translate([-frc_in(3), 0, 0]) frc_motor_kraken_x60();
-translate([frc_in(2), frc_in(1), FRC_PLATE_1_8]) mirror([0, 0, 1]) frc_flanged_hex_bearing();
+// Kraken X60 bolted down with four #10-32 x 3/8" button-head screws + 15T #25 drive sprocket
+translate([p_motor[0], p_motor[1], 0]) frc_motor_kraken_x60();
+translate(p_motor) frc_motor_bolts(plate_t = FRC_PLATE_1_8, length_in = 0.375);
+translate([p_motor[0], p_motor[1], z_chain])
+    frc_sprocket_25(teeth = t_drive, bore_type = "spline_xs", hub_h = 5.0,
+                    phase_deg = frc_chain_sprocket1_angle(p_motor, t_drive, p_axle, t_driven));
+
+// Driven 1/2" hollow hex axle, flanged bearing, spacer, and 38T #25 sprocket
+translate([p_axle[0], p_axle[1], FRC_PLATE_1_8]) mirror([0, 0, 1]) frc_flanged_hex_bearing();
+translate([p_axle[0], p_axle[1], -frc_in(0.5)])  frc_hex_shaft(length = frc_in(2.75), nominal_in = 0.5);
+translate([p_axle[0], p_axle[1], FRC_PLATE_1_8 + 1.65])
+    frc_hex_spacer(length_in = (z_chain - FRC_PLATE_1_8 - 1.75) / 25.4);
+translate([p_axle[0], p_axle[1], z_chain])
+    frc_sprocket_25(teeth = t_driven, bore_type = "hex", bore_in = 0.5, color = REBELS_RED,
+                    phase_deg = frc_chain_sprocket2_angle(p_motor, t_drive, p_axle, t_driven));
+
+// 66-link ANSI #25 (1/4" pitch) roller chain
+frc_roller_chain_25(p_motor, t_drive, p_axle, t_driven, z = z_chain);
 ```
+
+- **Why `15T → 38T` (`2.53:1`)?** Because `15` and `38` share no common factors (*hunting-tooth ratio*), chain links cycle evenly across every tooth to reduce wear while stepping a `6,000 RPM` (revolutions per minute) Kraken X60 down to `2,368 RPM` with `2.53×` torque. `frc_chain_center_dist(..., links = 66)` places the driven axle at the exact spacing for an even 66-link loop — no half-link needed.
+- **Why `3/8"` (`0.375"`) screws?** Through a `1/8"` (`0.125"`) plate, a `3/8"` screw threads `0.250"` into the Kraken X60's `0.250"`-deep blind `#10-32` holes without bottoming out.
 
 Try these actions next:
 1. Press **F5** to preview your model.

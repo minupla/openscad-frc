@@ -137,3 +137,201 @@ module frc_spur_gear_20dp(teeth = 36, face_width_in = 0.375, bore_in = 0.5,
             circle(d = af / cos(30), $fn = 6);
         }
 }
+
+// ============================================================================
+// ANSI #25 Roller Chain (1/4" = 6.35 mm pitch) & Parametric Sprockets
+// ============================================================================
+function _frc_clamp(x, lo, hi) = min(hi, max(lo, x));
+
+// Exact ANSI roller chain pitch radius
+function frc_sprocket_pitch_r(teeth, pitch = 6.35) =
+    pitch / (2 * sin(180 / teeth));
+
+function _frc_chain_links_at_c(c, t1, t2, r1, r2, pitch) =
+    let(
+        dr = r2 - r1,
+        a_deg = asin(_frc_clamp(dr / c, -0.999999, 0.999999)),
+        span = sqrt(max(0.0, c * c - dr * dr))
+    )
+    (2 * span) / pitch + ((180 - 2 * a_deg) / 360) * t1 + ((180 + 2 * a_deg) / 360) * t2;
+
+function _frc_chain_solve_c(target_links, t1, t2, r1, r2, pitch, lo, hi, it = 0) =
+    it >= 36 ? 0.5 * (lo + hi) :
+    let(mid = 0.5 * (lo + hi))
+    (_frc_chain_links_at_c(mid, t1, t2, r1, r2, pitch) < target_links)
+        ? _frc_chain_solve_c(target_links, t1, t2, r1, r2, pitch, mid, hi, it + 1)
+        : _frc_chain_solve_c(target_links, t1, t2, r1, r2, pitch, lo, mid, it + 1);
+
+// Exact center-to-center distance (mm) for an integer link count (default ANSI #25 pitch = 6.35 mm)
+function frc_chain_center_dist(t1, t2, links, pitch = 6.35) =
+    let(
+        ta = min(t1, t2),
+        tb = max(t1, t2),
+        ra = frc_sprocket_pitch_r(ta, pitch),
+        rb = frc_sprocket_pitch_r(tb, pitch)
+    )
+    _frc_chain_solve_c(links, ta, tb, ra, rb, pitch, abs(rb - ra) + 1.0, links * pitch * 0.5);
+
+// Sprocket 1 & 2 phase angles (deg) so tooth valleys align with tangent chain rollers
+function frc_chain_sprocket1_angle(p1, t1, p2, t2, pitch = 6.35) =
+    let(
+        r1 = frc_sprocket_pitch_r(t1, pitch),
+        r2 = frc_sprocket_pitch_r(t2, pitch),
+        dx = p2[0] - p1[0],
+        dy = p2[1] - p1[1],
+        c = sqrt(dx * dx + dy * dy),
+        base_deg = atan2(dy, dx),
+        a_deg = asin(_frc_clamp((r2 - r1) / c, -0.999999, 0.999999))
+    )
+    base_deg + 90 + a_deg;
+
+function frc_chain_sprocket2_angle(p1, t1, p2, t2, pitch = 6.35) =
+    let(
+        r1 = frc_sprocket_pitch_r(t1, pitch),
+        r2 = frc_sprocket_pitch_r(t2, pitch),
+        dx = p2[0] - p1[0],
+        dy = p2[1] - p1[1],
+        c = sqrt(dx * dx + dy * dy),
+        base_deg = atan2(dy, dx),
+        a_deg = asin(_frc_clamp((r2 - r1) / c, -0.999999, 0.999999)),
+        span_links = sqrt(max(0.01, c * c - (r2 - r1) * (r2 - r1))) / pitch,
+        rem = span_links - floor(span_links),
+        rem_to_next = (rem < 1e-5) ? 0 : (1.0 - rem)
+    )
+    base_deg + 90 + a_deg - rem_to_next * (360 / t2);
+
+// ANSI #25 Chain Sprocket (outer teeth & pockets rotate by phase_deg; hex bore stays at 0 deg)
+// bore_type: "hex" (1/2" or 3/8" hex) | "spline_xs" (8mm Kraken SplineXS) | "round"
+module frc_sprocket_25(teeth = 15, bore_type = "hex", bore_in = 0.5, bore_mm = 8.15,
+                       thickness = 2.8, hub_h = 0, hub_od = 0, phase_deg = 0,
+                       lightening_holes = true, color = [0.20, 0.22, 0.25, 1], name = "") {
+    pitch = 6.35;
+    rp = frc_sprocket_pitch_r(teeth, pitch);
+    ro = rp + 1.35;
+    valley_d = 3.70; // > 3.302 mm #25 roller OD for clean mesh clearance
+    af = bore_in * 25.4 + 0.12;
+    eff_hub_od = hub_od > 0 ? hub_od : min(rp * 2 - 7.0, (bore_type == "hex" ? af / cos(30) + 8.0 : bore_mm + 8.0));
+    part_nm = name != "" ? name : str(teeth, "T #25 Sprocket");
+
+    part(part_nm, material = "7075-Al", process = "cots", vendor = "WCP/REV", color = color)
+    color(color) {
+        linear_extrude(height = thickness, convexity = 10)
+            difference() {
+                rotate(phase_deg)
+                difference() {
+                    circle(r = ro, $fn = max(48, teeth * 4));
+                    for (i = [0 : teeth - 1]) {
+                        ang = i * 360 / teeth;
+                        hull() {
+                            translate([rp * cos(ang), rp * sin(ang)])
+                                circle(d = valley_d, $fn = 20);
+                            translate([(ro + 1.2) * cos(ang), (ro + 1.2) * sin(ang)])
+                                circle(d = valley_d + 1.4, $fn = 20);
+                        }
+                    }
+                    if (lightening_holes && rp > 26) {
+                        pock_r = (rp - 4.5 + eff_hub_od / 2 + 2.0) / 2;
+                        pock_d = min(14.0, (rp - 4.5) - (eff_hub_od / 2 + 2.0));
+                        if (pock_d >= 5.0) {
+                            for (k = [0 : 5]) {
+                                ang = k * 60 + 15;
+                                translate([pock_r * cos(ang), pock_r * sin(ang)])
+                                    circle(d = pock_d, $fn = 28);
+                            }
+                        }
+                    }
+                }
+                if (bore_type == "hex") {
+                    circle(d = af / cos(30), $fn = 6);
+                } else {
+                    circle(d = bore_mm, $fn = 32);
+                }
+            }
+        if (hub_h > 0 && eff_hub_od > 0) {
+            translate([0, 0, -hub_h])
+            linear_extrude(height = hub_h + 0.05, convexity = 6)
+                difference() {
+                    circle(d = eff_hub_od, $fn = 36);
+                    if (bore_type == "hex") {
+                        circle(d = af / cos(30), $fn = 6);
+                    } else {
+                        circle(d = bore_mm, $fn = 32);
+                    }
+                }
+        }
+    }
+}
+
+function _frc_chain_link_pos(u, p1, t1, r1, p2, t2, r2, pitch, base_deg, a_deg, span_l, arc2_l) =
+    let(
+        ang_top = base_deg + 90 + a_deg,
+        ang_bot = base_deg - 90 - a_deg,
+        u_top = [cos(base_deg + a_deg), sin(base_deg + a_deg)],
+        u_bot = [-cos(base_deg - a_deg), -sin(base_deg - a_deg)],
+        t1_top = p1 + r1 * [cos(ang_top), sin(ang_top)],
+        t2_bot = p2 + r2 * [cos(ang_bot), sin(ang_bot)]
+    )
+    (u < span_l) ? (t1_top + (u * pitch) * u_top) :
+    (u < span_l + arc2_l) ? (
+        let(phi = ang_top - (u - span_l) * (360 / t2))
+        p2 + r2 * [cos(phi), sin(phi)]
+    ) :
+    (u < 2 * span_l + arc2_l) ? (
+        t2_bot + ((u - span_l - arc2_l) * pitch) * u_bot
+    ) : (
+        let(phi = ang_bot - (u - 2 * span_l - arc2_l) * (360 / t1))
+        p1 + r1 * [cos(phi), sin(phi)]
+    );
+
+// Parametric ANSI #25 Roller Chain loop wrapped around two sprockets (mid-plane at z + sprocket_t/2)
+module frc_roller_chain_25(p1 = [0, 0], t1 = 15, p2 = [120, 0], t2 = 38, z = 0, sprocket_t = 2.8,
+                           roller_color = [0.42, 0.44, 0.48, 1],
+                           plate_color = [0.24, 0.25, 0.28, 1], name = "") {
+    pitch = 6.35;
+    r1 = frc_sprocket_pitch_r(t1, pitch);
+    r2 = frc_sprocket_pitch_r(t2, pitch);
+    dx = p2[0] - p1[0];
+    dy = p2[1] - p1[1];
+    c = sqrt(dx * dx + dy * dy);
+    base_deg = atan2(dy, dx);
+    a_deg = asin(_frc_clamp((r2 - r1) / c, -0.999999, 0.999999));
+    span_l = sqrt(max(0.01, c * c - (r2 - r1) * (r2 - r1))) / pitch;
+    arc2_l = ((180 + 2 * a_deg) / 360) * t2;
+    arc1_l = ((180 - 2 * a_deg) / 360) * t1;
+    total_l = 2 * span_l + arc2_l + arc1_l;
+    n_links = max(6, round(total_l));
+    step_l = total_l / n_links;
+    z_mid = z + sprocket_t / 2;
+    part_nm = name != "" ? name : str("#25 Roller Chain (", n_links, "L)");
+
+    pts = [for (i = [0 : n_links - 1])
+        _frc_chain_link_pos(i * step_l, p1, t1, r1, p2, t2, r2, pitch, base_deg, a_deg, span_l, arc2_l)];
+
+    part(part_nm, material = "steel", process = "cots", mass_g = round(n_links * 2.35),
+         vendor = "WCP/REV", color = plate_color) {
+        color(roller_color)
+        translate([0, 0, z_mid - 1.50])
+        linear_extrude(height = 3.00, convexity = 6)
+            for (i = [0 : n_links - 1]) {
+                translate(pts[i]) circle(d = 3.20, $fn = 16);
+            }
+        color(plate_color)
+        for (i = [0 : n_links - 1]) {
+            pa = pts[i];
+            pb = pts[(i + 1) % n_links];
+            is_outer = (i % 2 == 0);
+            z_off = is_outer ? 2.25 : 1.62;
+            plate_t = 0.58;
+            plate_w = is_outer ? 4.8 : 5.2;
+            for (sz = [-1, 1]) {
+                z_lo = (sz > 0) ? (z_mid + z_off) : (z_mid - z_off - plate_t);
+                translate([0, 0, z_lo])
+                linear_extrude(height = plate_t, convexity = 4)
+                    hull() {
+                        translate(pa) circle(d = plate_w, $fn = 14);
+                        translate(pb) circle(d = plate_w, $fn = 14);
+                    }
+            }
+        }
+    }
+}
