@@ -75,19 +75,26 @@ jobs:
       - name: Run Unit Tests
         run: |
           ./build/OpenSCADUnitTests.exe
+      - name: Resolve MSYS2 UCRT64 Root
+        id: msys_paths
+        run: |
+          UCRT_WIN="$(cygpath -w /ucrt64)"
+          echo "ucrt_root=${UCRT_WIN}" >> "$GITHUB_OUTPUT"
+          echo "Resolved MSYS2 UCRT64 root: ${UCRT_WIN}"
+          test -f /ucrt64/bin/makensis.exe
       - name: Package Portable Windows Archive
         shell: powershell
         run: |
           python scripts/package-windows-portable.py `
             --build-dir build `
-            --msys-root C:\msys64\ucrt64 `
+            --msys-root "${{ steps.msys_paths.outputs.ucrt_root }}" `
             --out-dir dist
       - name: Package & Smoke-Test Windows NSIS Installer
         shell: powershell
         run: |
           python scripts/package-windows-installer.py `
             --stage-dir dist/OpenSCAD-FRC `
-            --msys-root C:\msys64\ucrt64 `
+            --msys-root "${{ steps.msys_paths.outputs.ucrt_root }}" `
             --out-dir dist `
             --smoke-test
       - name: Upload Windows Artifacts
