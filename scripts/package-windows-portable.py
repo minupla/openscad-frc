@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import zipfile
 
 
@@ -98,14 +99,31 @@ def _default_version(repo_dir: Path) -> str:
     return "1.0.0"
 
 
-def package_windows_portable(
+def _find_strip_tool(msys_root: Path) -> Path | None:
+    candidate = msys_root / "bin" / "strip.exe"
+    if candidate.is_file():
+        return candidate
+    found = shutil.which("strip")
+    return Path(found) if found else None
+
+
+def _strip_binary(binary_path: Path, strip_tool: Path) -> None:
+    before = binary_path.stat().st_size
+    subprocess.run(
+        [str(strip_tool), "--strip-unneeded", str(binary_path)],
+        check=True,
+    )
+    after = binary_path.stat().st_size
+    print(f"Stripped {binary_path.name}: {before / (1024 * 1024):.1f} MiB -> {after / (1024 * 1024):.1f} MiB")
+
+
+def stage_windows_bundle(
     build_dir: Path,
     repo_dir: Path,
     msys_root: Path,
     out_dir: Path,
-    version: str | None,
-) -> tuple[Path, Path]:
-    ver = version or _default_version(repo_dir)
+    strip_binaries: bool = True,
+) -> tuple[Path, int]:
     stage_root = out_dir / "OpenSCAD-FRC"
     if stage_root.exists():
         shutil.rmtree(stage_root)
@@ -165,11 +183,51 @@ def package_windows_portable(
                 seen_files.add(resolved)
                 queue.append(dst_dll)
 
+    # Strip debug symbols from staged copies only (never touch build_dir)
+    if strip_binaries:
+        strip_tool = _find_strip_tool(msys_root)
+        if strip_tool is None:
+            print("Warning: strip.exe not found; leaving staged binaries unstripped.")
+        else:
+            for bin_name in ("openscad.exe", "openscad.com"):
+                staged_bin = stage_root / bin_name
+                if staged_bin.is_file():
+                    _strip_binary(staged_bin, strip_tool)
+
     # Copy runtime resource directories expected by PlatformUtils::lookupResourcesPath()
     for folder in ("libraries", "shaders", "color-schemes", "fonts", "templates"):
         sdir = repo_dir / folder
         if sdir.is_dir():
             shutil.copytree(sdir, stage_root / folder, dirs_exist_ok=True)
+
+    # Copy icons used by desktop shortcuts and .scad file association
+    icons_dst = stage_root / "icons"
+    icons_src = repo_dir / "resources" / "icons"
+    for ico_name in ("openscad.ico", "openscad_doc.ico"):
+        ico_path = icons_src / ico_name
+        if ico_path.is_file():
+            icons_dst.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ico_path, icons_dst / ico_name)
+
+    # Copy FRC user guide
+    guide_src = repo_dir / "doc" / "FRC_GUIDE.md"
+    if guide_src.is_file():
+        doc_dst = stage_root / "doc"
+        doc_dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(guide_src, doc_dst / "FRC_GUIDE.md")
+
+    # Copy official example categories containing example-dir.json
+    examples_src = repo_dir / "examples"
+    if examples_src.is_dir():
+        examples_dst = stage_root / "examples"
+        for cat_dir in sorted(examples_src.iterdir()):
+            if cat_dir.is_dir() and (cat_dir / "example-dir.json").is_file():
+                shutil.copytree(
+                    cat_dir,
+                    examples_dst / cat_dir.name,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                    dirs_exist_ok=True,
+                )
 
     plugin_src = repo_dir / "antigravity-plugin" / "openscad-frc"
     if plugin_src.is_dir():
@@ -185,6 +243,31 @@ def package_windows_portable(
         if doc_path.is_file():
             shutil.copy2(doc_path, stage_root / doc)
 
+    return stage_root, len(copied_dll_names)
+
+
+def package_windows_portable(
+    build_dir: Path,
+    repo_dir: Path,
+    msys_root: Path,
+    out_dir: Path,
+    version: str | None,
+    strip_binaries: bool = True,
+    skip_zip: bool = False,
+) -> tuple[Path, Path | None]:
+    ver = version or _default_version(repo_dir)
+    stage_root, dll_count = stage_windows_bundle(
+        build_dir,
+        repo_dir,
+        msys_root,
+        out_dir,
+        strip_binaries=strip_binaries,
+    )
+
+    if skip_zip:
+        print(f"Staged {dll_count} DLLs into {stage_root} (skipped ZIP archive)")
+        return stage_root, None
+
     out_dir.mkdir(parents=True, exist_ok=True)
     zip_path = out_dir / f"OpenSCAD-FRC-v{ver}-windows-x86_64.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -198,7 +281,7 @@ def package_windows_portable(
     sha_path.write_text(f"{sha}  {zip_path.name}\n", encoding="utf-8")
 
     print(
-        f"Staged {len(copied_dll_names)} DLLs into {stage_root}; "
+        f"Staged {dll_count} DLLs into {stage_root}; "
         f"packaged {zip_path} ({zip_path.stat().st_size} bytes)"
     )
     print(f"SHA-256: {sha}")
@@ -212,6 +295,8 @@ def main() -> int:
     parser.add_argument("--msys-root", type=Path, default=Path("C:/msys64/ucrt64"))
     parser.add_argument("--version", type=str, default=None)
     parser.add_argument("--out-dir", type=Path, default=Path("dist"))
+    parser.add_argument("--no-strip", action="store_true", help="Do not strip staged binaries")
+    parser.add_argument("--skip-zip", action="store_true", help="Only populate staging directory")
     args = parser.parse_args()
     package_windows_portable(
         args.build_dir.resolve(),
@@ -219,6 +304,8 @@ def main() -> int:
         args.msys_root.resolve(),
         args.out_dir.resolve(),
         args.version,
+        strip_binaries=not args.no_strip,
+        skip_zip=args.skip_zip,
     )
     return 0
 
