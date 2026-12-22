@@ -54,6 +54,7 @@ PACKAGE_LIST=(
     "python-pip:p"
     "python-numpy:p"
     "python-pillow:p"
+    "nsis:p"
 )
 
 # Expand array to a single space-separated string

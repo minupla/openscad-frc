@@ -82,13 +82,23 @@ jobs:
             --build-dir build `
             --msys-root C:\msys64\ucrt64 `
             --out-dir dist
-      - name: Upload Windows Portable Artifact
+      - name: Package & Smoke-Test Windows NSIS Installer
+        shell: powershell
+        run: |
+          python scripts/package-windows-installer.py `
+            --stage-dir dist/OpenSCAD-FRC `
+            --msys-root C:\msys64\ucrt64 `
+            --out-dir dist `
+            --smoke-test
+      - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: OpenSCAD-FRC-windows-x86_64
           path: |
             dist/OpenSCAD-FRC-*-windows-x86_64.zip
             dist/OpenSCAD-FRC-*-windows-x86_64.zip.sha256
+            dist/OpenSCAD-FRC-*-windows-x86_64-Installer.exe
+            dist/OpenSCAD-FRC-*-windows-x86_64-Installer.exe.sha256
 
   linux-x86_64:
     name: Linux x86_64 (Ubuntu 24.04 Qt6 + OCCT)
@@ -228,7 +238,7 @@ jobs:
       - name: Generate Combined SHA256SUMS.txt
         run: |
           cd release-assets
-          sha256sum *.zip *.tar.gz | sort > SHA256SUMS.txt
+          sha256sum *.exe *.zip *.tar.gz | sort > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish Release
         uses: softprops/action-gh-release@v2
@@ -238,6 +248,7 @@ jobs:
           generate_release_notes: true
           prerelease: true
           files: |
+            release-assets/*.exe
             release-assets/*.zip
             release-assets/*.tar.gz
             release-assets/*.sha256

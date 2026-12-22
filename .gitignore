@@ -105,3 +105,6 @@ tests/regression/export-pdf/simple-pdf.pdf
 scripts/run-clang-tidy-cached
 .clangd
 /builddir
+/dist
+__pycache__/
+*.py[cod]
