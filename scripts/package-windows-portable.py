@@ -7,6 +7,7 @@ import argparse
 from collections import deque
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -99,6 +100,63 @@ def _default_version(repo_dir: Path) -> str:
     return "1.0.0"
 
 
+def resolve_msys_root(explicit: Path | None = None) -> Path:
+    """Locate the MSYS2 UCRT64 prefix containing bin/."""
+    if explicit is not None:
+        resolved = explicit.resolve()
+        if not (resolved / "bin").is_dir():
+            raise FileNotFoundError(f"MSYS2 UCRT64 bin directory not found: {resolved / 'bin'}")
+        return resolved
+
+    probed: list[Path] = []
+
+    def _add_env_prefix(val: str) -> None:
+        val = val.strip()
+        if not val:
+            return
+        if val.startswith("/") and shutil.which("cygpath"):
+            res = subprocess.run(
+                ["cygpath", "-w", val],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                probed.append(Path(res.stdout.strip()))
+                return
+        probed.append(Path(val))
+
+    for env_key in ("MSYS_UCRT_ROOT", "MINGW_PREFIX"):
+        if env_key in os.environ:
+            _add_env_prefix(os.environ[env_key])
+
+    runner_temp = os.environ.get("RUNNER_TEMP", "").strip()
+    if runner_temp:
+        probed.append(Path(runner_temp) / "msys64" / "ucrt64")
+
+    for tool in ("makensis", "qmake6"):
+        found = shutil.which(tool)
+        if found:
+            probed.append(Path(found).resolve().parent.parent)
+
+    probed.extend([Path("C:/msys64/ucrt64"), Path("D:/msys64/ucrt64")])
+
+    seen: set[str] = set()
+    checked: list[str] = []
+    for cand in probed:
+        key = str(cand).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        checked.append(str(cand))
+        if (cand / "bin").is_dir():
+            return cand.resolve()
+
+    raise FileNotFoundError(
+        "Could not locate MSYS2 UCRT64 prefix (checked: " + ", ".join(checked) + "). Pass --msys-root."
+    )
+
+
 def _find_strip_tool(msys_root: Path) -> Path | None:
     candidate = msys_root / "bin" / "strip.exe"
     if candidate.is_file():
@@ -124,6 +182,9 @@ def stage_windows_bundle(
     out_dir: Path,
     strip_binaries: bool = True,
 ) -> tuple[Path, int]:
+    if not (msys_root / "bin").is_dir():
+        raise FileNotFoundError(f"MSYS2 UCRT64 bin directory not found: {msys_root / 'bin'}")
+
     stage_root = out_dir / "OpenSCAD-FRC"
     if stage_root.exists():
         shutil.rmtree(stage_root)
@@ -159,6 +220,11 @@ def stage_windows_bundle(
                 shutil.copy2(item, target)
                 seeded_binaries.append(target)
 
+    if not (qt_plugins_dst / "platforms" / "qwindows.dll").is_file():
+        raise RuntimeError(
+            f"Missing Qt6 qwindows.dll platform plugin under {qt_plugins_src} — verify --msys-root"
+        )
+
     (stage_root / "qt.conf").write_text("[Paths]\nPlugins = plugins\n", encoding="utf-8")
 
     # Recursively resolve DLL imports from build_dir and msys_root/bin only (never System32)
@@ -182,6 +248,11 @@ def stage_windows_bundle(
             if resolved not in seen_files:
                 seen_files.add(resolved)
                 queue.append(dst_dll)
+
+    if not copied_dll_names:
+        raise RuntimeError(
+            f"Staged 0 runtime DLLs from {msys_root / 'bin'} — verify --msys-root"
+        )
 
     # Strip debug symbols from staged copies only (never touch build_dir)
     if strip_binaries:
@@ -292,16 +363,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--repo-dir", type=Path, default=Path(__file__).resolve().parent.parent)
-    parser.add_argument("--msys-root", type=Path, default=Path("C:/msys64/ucrt64"))
+    parser.add_argument("--msys-root", type=Path, default=None)
     parser.add_argument("--version", type=str, default=None)
     parser.add_argument("--out-dir", type=Path, default=Path("dist"))
     parser.add_argument("--no-strip", action="store_true", help="Do not strip staged binaries")
     parser.add_argument("--skip-zip", action="store_true", help="Only populate staging directory")
     args = parser.parse_args()
+    msys_root = resolve_msys_root(args.msys_root)
     package_windows_portable(
         args.build_dir.resolve(),
         args.repo_dir.resolve(),
-        args.msys_root.resolve(),
+        msys_root,
         args.out_dir.resolve(),
         args.version,
         strip_binaries=not args.no_strip,

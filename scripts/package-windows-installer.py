@@ -32,6 +32,13 @@ def _normalize_vi_version(version: str) -> str:
     return ".".join(str(n) for n in nums[:4])
 
 
+def _nsis_env() -> dict[str, str]:
+    env = os.environ.copy()
+    # Prevent MSYS2 shells from rewriting NSIS /V3, /D..., /S, /PORTABLE_SMOKE flags
+    env["MSYS2_ARG_CONV_EXCL"] = "*"
+    return env
+
+
 def _find_makensis(explicit: Path | None, msys_root: Path) -> Path:
     if explicit is not None:
         if not explicit.is_file():
@@ -42,11 +49,11 @@ def _find_makensis(explicit: Path | None, msys_root: Path) -> Path:
     if env_val and Path(env_val).is_file():
         return Path(env_val)
 
-    candidates = [
-        msys_root / "bin" / "makensis.exe",
-        Path(r"C:\Program Files (x86)\NSIS\makensis.exe"),
-        Path(r"C:\Program Files\NSIS\makensis.exe"),
-    ]
+    candidates: list[Path] = [msys_root / "bin" / "makensis.exe"]
+    runner_temp = os.environ.get("RUNNER_TEMP", "").strip()
+    if runner_temp:
+        candidates.append(Path(runner_temp) / "msys64" / "ucrt64" / "bin" / "makensis.exe")
+
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -55,19 +62,28 @@ def _find_makensis(explicit: Path | None, msys_root: Path) -> Path:
     if found:
         return Path(found)
 
+    fallback_candidates = [
+        Path(r"C:\msys64\ucrt64\bin\makensis.exe"),
+        Path(r"C:\Program Files (x86)\NSIS\makensis.exe"),
+        Path(r"C:\Program Files\NSIS\makensis.exe"),
+    ]
+    for candidate in fallback_candidates:
+        if candidate.is_file():
+            return candidate
+
     raise FileNotFoundError(
         "Could not locate makensis.exe. Install mingw-w64-ucrt-x86_64-nsis or pass --makensis."
     )
 
 
-def _load_stage_helper(repo_dir: Path):
+def _load_portable_helpers(repo_dir: Path):
     helper_path = repo_dir / "scripts" / "package-windows-portable.py"
     spec = importlib.util.spec_from_file_location("package_windows_portable", helper_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Failed to load {helper_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.stage_windows_bundle
+    return module.stage_windows_bundle, module.resolve_msys_root
 
 
 def _run_smoke_test(installer_exe: Path) -> None:
@@ -78,7 +94,7 @@ def _run_smoke_test(installer_exe: Path) -> None:
 
         # NSIS requires /D= to be the last argument and unquoted
         install_cmd = [str(installer_exe), "/S", "/PORTABLE_SMOKE", f"/D={smoke_dir}"]
-        res = subprocess.run(install_cmd, check=False)
+        res = subprocess.run(install_cmd, env=_nsis_env(), check=False)
         if res.returncode != 0:
             raise RuntimeError(f"Silent install failed with exit code {res.returncode}")
 
@@ -146,7 +162,7 @@ def _run_smoke_test(installer_exe: Path) -> None:
             "/PORTABLE_SMOKE",
             f"_?={smoke_dir}",
         ]
-        un_res = subprocess.run(uninstall_cmd, check=False)
+        un_res = subprocess.run(uninstall_cmd, env=_nsis_env(), check=False)
         if un_res.returncode != 0:
             raise RuntimeError(f"Silent uninstall failed with exit code {un_res.returncode}")
 
@@ -169,13 +185,13 @@ def build_installer(
 ) -> Path:
     ver = version or _default_version(repo_dir)
     vi_ver = _normalize_vi_version(ver)
+    stage_windows_bundle, _ = _load_portable_helpers(repo_dir)
     makensis = _find_makensis(makensis_arg, msys_root)
 
     if stage_dir is not None and stage_dir.is_dir():
         effective_stage = stage_dir
         print(f"Reusing staged bundle: {effective_stage}")
     elif build_dir is not None:
-        stage_windows_bundle = _load_stage_helper(repo_dir)
         effective_stage, dll_count = stage_windows_bundle(
             build_dir,
             repo_dir,
@@ -191,6 +207,12 @@ def build_installer(
             print(f"Reusing staged bundle: {effective_stage}")
         else:
             raise ValueError("Provide --stage-dir (existing) or --build-dir to stage files.")
+
+    qwindows = effective_stage / "plugins" / "platforms" / "qwindows.dll"
+    if not qwindows.is_file():
+        raise RuntimeError(
+            f"Staged bundle is incomplete (missing {qwindows}) — re-run staging with a valid --msys-root."
+        )
 
     nsi_script = repo_dir / "cmake" / "nsis" / "openscad-frc-installer.nsi"
     if not nsi_script.is_file():
@@ -212,7 +234,7 @@ def build_installer(
         str(nsi_script),
     ]
     print(f"Running: {' '.join(cmd)}")
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, env=_nsis_env(), check=True)
 
     if not installer_exe.is_file():
         raise RuntimeError(f"Expected installer not created: {installer_exe}")
@@ -239,7 +261,7 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path, default=None)
     parser.add_argument("--stage-dir", type=Path, default=None)
     parser.add_argument("--repo-dir", type=Path, default=Path(__file__).resolve().parent.parent)
-    parser.add_argument("--msys-root", type=Path, default=Path("C:/msys64/ucrt64"))
+    parser.add_argument("--msys-root", type=Path, default=None)
     parser.add_argument("--makensis", type=Path, default=None)
     parser.add_argument("--version", type=str, default=None)
     parser.add_argument("--out-dir", type=Path, default=Path("dist"))
@@ -250,9 +272,12 @@ def main() -> int:
         help="Run silent install, clean-PATH FRC render, and silent uninstall test",
     )
     args = parser.parse_args()
+    repo_dir = args.repo_dir.resolve()
+    _, resolve_msys_root = _load_portable_helpers(repo_dir)
+    msys_root = resolve_msys_root(args.msys_root)
     build_installer(
-        repo_dir=args.repo_dir.resolve(),
-        msys_root=args.msys_root.resolve(),
+        repo_dir=repo_dir,
+        msys_root=msys_root,
         out_dir=args.out_dir.resolve(),
         build_dir=args.build_dir.resolve() if args.build_dir else None,
         stage_dir=args.stage_dir.resolve() if args.stage_dir else None,
